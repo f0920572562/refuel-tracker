@@ -133,12 +133,9 @@ let IS_GITHUB_PAGES_MODE = false;
   /* Embedded iframe views (dutylog & checkin) */
   body.view-dutylog, body.view-checkin { padding-bottom: 0 !important; overflow: hidden; background: #f3f6fa; }
   body.view-dutylog .header, body.view-dutylog .sync-bar, body.view-dutylog .controls,
-  body.view-checkin .header, body.view-checkin .sync-bar { display: none !important; }
-  body.view-checkin .controls { position: sticky; top: 0; z-index: 60; padding: 6px 12px; background: #fff; border-bottom: 1px solid #dbe3ec; }
-  body.view-checkin .controls-inner { max-width: 1220px !important; }
+  body.view-checkin .header, body.view-checkin .sync-bar, body.view-checkin .controls { display: none !important; }
   .container.embed-scope { max-width: none !important; padding: 0 !important; margin: 0 !important; width: 100%; }
-  .embed-iframe { width: 100%; height: calc(100vh - 44px); height: calc(100dvh - 44px); border: 0; display: block; background: #f3f6fa; }
-  body.view-dutylog .embed-iframe { height: 100vh; height: 100dvh; }
+  .embed-iframe { width: 100%; height: 100vh; height: 100dvh; border: 0; display: block; background: #f3f6fa; }
 
   /* Sites & Rates & Other */
   .banner-area { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -587,15 +584,16 @@ function mapParkingPayload(payload, isOther) {
 function fetchViewData(view) {
   return new Promise((resolve, reject) => {
     if (view === "salary") return resolve({ loaded: true });
-    if (view === "dutylog" && IS_GITHUB_PAGES_MODE) {
-      fetch("dutylog.html", { cache: "no-cache" })
+    if ((view === "dutylog" || view === "checkin") && IS_GITHUB_PAGES_MODE) {
+      const file = view === "dutylog" ? "dutylog.html" : "checkin.html";
+      const fallbackMethod = view === "dutylog" ? "getDutyLogHtml" : "getCheckinHtml";
+      fetch(file, { cache: "no-cache" })
         .then(res => { if (!res.ok) throw new Error("HTTP " + res.status); return res.text(); })
-        .then(html => { dataCache.dutylog = { loaded: true, html: String(html || "") }; resolve(dataCache.dutylog); })
+        .then(html => { dataCache[view] = { loaded: true, html: String(html || "") }; resolve(dataCache[view]); })
         .catch(() => {
           google.script.run
-            .withSuccessHandler(payload => { dataCache.dutylog = { loaded: true, html: String(payload || "") }; resolve(dataCache.dutylog); })
-            .withFailureHandler(reject)
-            .getDutyLogHtml();
+            .withSuccessHandler(payload => { dataCache[view] = { loaded: true, html: String(payload || "") }; resolve(dataCache[view]); })
+            .withFailureHandler(reject)[fallbackMethod]();
         });
       return;
     }
@@ -752,17 +750,7 @@ function updateSyncText(view) {
 }
 
 function renderIframeView(view, animate) {
-  const controls = document.getElementById("controlsSection"), navRow = document.getElementById("navRow");
-  if (view === "dutylog") {
-    controls.hidden = true;
-  } else {
-    controls.hidden = false; navRow.hidden = false; navRow.classList.add("no-bottom");
-    document.getElementById("primaryChips").innerHTML = ""; document.getElementById("subControls").hidden = true; document.getElementById("globalSearchBtn").hidden = true;
-    const back = document.getElementById("navBackBtn");
-    back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites"; delete back.dataset.spaCity;
-    document.getElementById("currentViewTitle").textContent = VIEW_META[view].title;
-    document.getElementById("currentViewSub").textContent = "（站內零閃爍切換）";
-  }
+  document.getElementById("controlsSection").hidden = true;
 
   const container = document.getElementById("mainContainer");
   container.className = animate ? "container embed-scope view-fade" : "container embed-scope";
