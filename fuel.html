@@ -1,1 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>加油記錄小幫手</title>
+  <style>
+    :root { --bg:#f3f5f8; --card:#fff; --primary:#1a73e8; --primary-dark:#1557b0; --text:#202124; --muted:#5f6368; --border:#e0e4ea; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; background:var(--bg); color:var(--text); padding-bottom:32px; }
+    .app { max-width:480px; margin:0 auto; padding:16px; }
+    h1 { font-size:22px; margin:0 0 14px 2px; }
+    .stats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+    .stat-card { background:var(--card); border-radius:14px; padding:12px 8px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.05); }
+    .stat-label { font-size:11px; color:var(--muted); margin-bottom:4px; }
+    .stat-value { font-size:16px; font-weight:700; }
+    .card { background:var(--card); border-radius:16px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,.05); margin-bottom:18px; }
+    .form-group { margin-bottom:14px; }
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    label { display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
+    .input-wrap { position:relative; display:flex; align-items:center; }
+    input { width:100%; padding:12px; font-size:16px; border:1.5px solid var(--border); border-radius:12px; background:#fafbfc; outline:none; }
+    input:focus { border-color:var(--primary); background:#fff; }
+    .now-btn { position:absolute; right:8px; background:#e8f0fe; color:var(--primary); border:none; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; }
+    .live-preview { background:#f0f6ff; border-radius:12px; padding:10px 14px; margin-bottom:14px; display:none; justify-content:space-between; font-size:13px; color:var(--primary-dark); font-weight:600; }
+    .btn-primary { width:100%; padding:14px; background:var(--primary); color:#fff; border:none; border-radius:12px; font-size:16px; font-weight:700; cursor:pointer; }
+    .btn-primary:disabled { background:#9aa0a6; }
+    .record-item { background:var(--card); border-radius:14px; padding:14px; margin-bottom:10px; box-shadow:0 2px 6px rgba(0,0,0,.04); }
+    .record-top { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:6px; }
+    .record-main { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+    .record-amount { font-size:19px; font-weight:800; }
+    .record-liters { font-size:15px; font-weight:600; color:var(--primary); }
+    .badge { display:inline-block; background:#f1f3f4; padding:3px 8px; border-radius:6px; font-size:12px; margin-right:6px; }
+    .badge.good { background:#e6f4ea; color:#137333; }
+    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#202124; color:#fff; padding:10px 18px; border-radius:24px; font-size:14px; display:none; z-index:100; white-space:nowrap; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>⛽ 加油記錄（雲端同步）</h1>
 
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">最新里程</div><div class="stat-value" id="stat-odo">-</div></div>
+      <div class="stat-card"><div class="stat-label">平均油耗</div><div class="stat-value" id="stat-eff">-</div></div>
+      <div class="stat-card"><div class="stat-label">累計筆數</div><div class="stat-value" id="stat-count">-</div></div>
+    </div>
+
+    <div class="card">
+      <form id="refuel-form">
+        <div class="form-group">
+          <label for="datetime">年月日時分秒</label>
+          <div class="input-wrap">
+            <input type="text" id="datetime" required>
+            <button type="button" class="now-btn" onclick="setNow()">現在時間</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="liters">加油公升 (L)</label>
+            <input type="number" id="liters" step="0.01" inputmode="decimal" required placeholder="37.5">
+          </div>
+          <div class="form-group">
+            <label for="amount">加油金額 (NT$)</label>
+            <input type="number" id="amount" step="1" inputmode="numeric" required placeholder="1200">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="odometer">目前累積里程 (km)</label>
+          <input type="number" id="odometer" step="1" inputmode="numeric" required placeholder="輸入儀表板里程">
+        </div>
+        <div class="live-preview" id="live-preview">
+          <span id="preview-price">油價：- 元/L</span>
+          <span id="preview-eff">油耗：- km/L</span>
+        </div>
+        <button type="submit" class="btn-primary" id="submit-btn">＋ 寫入 Google 試算表</button>
+      </form>
+    </div>
+
+    <div id="record-list"><p style="text-align:center;color:#5f6368;">正在從試算表載入資料...</p></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ★ 請將下方引號內的文字替換為您的 Google Apps Script 部署網址（結尾為 /exec）
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxQYHjSCEVCUN2lvkIpwRYD3qcnfFrpum3MjIjvMVhS6SGc1OeNRErWU2CLJnT-oVlnmQ/exec';
+
+    let currentRecords = [];
+
+    function formatNow() {
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    function setNow() {
+      document.getElementById('datetime').value = formatNow();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 2500);
+    }
+
+    function updatePreview() {
+      const liters = parseFloat(document.getElementById('liters').value);
+      const amount = parseFloat(document.getElementById('amount').value);
+      const odo = parseFloat(document.getElementById('odometer').value);
+      const previewEl = document.getElementById('live-preview');
+
+      if (!liters && !amount && !odo) {
+        previewEl.style.display = 'none';
+        return;
+      }
+
+      previewEl.style.display = 'flex';
+      const priceText = (liters > 0 && amount > 0) ? `${(amount / liters).toFixed(1)} 元/L` : '- 元/L';
+      document.getElementById('preview-price').textContent = `油價：${priceText}`;
+
+      let effText = '- km/L';
+      if (currentRecords.length > 0 && odo > 0 && liters > 0) {
+        const sorted = [...currentRecords].sort((a, b) => a.odometer - b.odometer);
+        const lastOdo = sorted[sorted.length - 1].odometer;
+        if (odo > lastOdo) {
+          const dist = odo - lastOdo;
+          effText = `${(dist / liters).toFixed(2)} km/L (+${dist} km)`;
+        }
+      }
+      document.getElementById('preview-eff').textContent = `油耗：${effText}`;
+    }
+
+    function render(records) {
+      currentRecords = records || [];
+      const sorted = [...currentRecords].sort((a, b) => a.odometer - b.odometer);
+      const enriched = sorted.map((r, i) => {
+        const prev = i > 0 ? sorted[i - 1] : null;
+        const dist = prev ? r.odometer - prev.odometer : null;
+        const eff = (dist > 0 && r.liters > 0) ? (dist / r.liters) : null;
+        return { ...r, dist, eff };
+      });
+
+      document.getElementById('stat-count').textContent = enriched.length + ' 筆';
+      if (enriched.length > 0) {
+        const latest = enriched[enriched.length - 1];
+        document.getElementById('stat-odo').textContent = latest.odometer.toLocaleString();
+        document.getElementById('odometer').placeholder = `上次：${latest.odometer.toLocaleString()} km`;
+        const effs = enriched.filter(r => r.eff !== null);
+        document.getElementById('stat-eff').textContent = effs.length
+          ? (effs.reduce((s, r) => s + r.eff, 0) / effs.length).toFixed(1) + ' km/L' : '-';
+      }
+
+      const list = document.getElementById('record-list');
+      list.innerHTML = enriched.slice(-15).reverse().map(r => `
+        <div class="record-item">
+          <div class="record-top"><span>${r.datetime}</span><span>${(r.amount / r.liters).toFixed(1)} 元/L</span></div>
+          <div class="record-main">
+            <span class="record-amount">NT$ ${r.amount.toLocaleString()}</span>
+            <span class="record-liters">${r.liters} L</span>
+          </div>
+          <div>
+            <span class="badge">里程 ${r.odometer.toLocaleString()} km</span>
+            ${r.dist ? `<span class="badge">+${r.dist} km</span>` : ''}
+            ${r.eff ? `<span class="badge good">${r.eff.toFixed(2)} km/L</span>` : ''}
+          </div>
+        </div>
+      `).join('') || '<p style="text-align:center;color:#5f6368;">目前尚無記錄</p>';
+    }
+
+    async function loadFromSheet() {
+      if (!GAS_API_URL.startsWith('http')) {
+        document.getElementById('record-list').innerHTML =
+          '<p style="text-align:center;color:#d93025;">請先在 index.html 中填入您的 GAS_API_URL 部署網址</p>';
+        return;
+      }
+      try {
+        const res = await fetch(GAS_API_URL, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.message || '讀取失敗');
+        render(json.records);
+      } catch (err) {
+        document.getElementById('record-list').innerHTML =
+          `<p style="text-align:center;color:#d93025;">載入失敗：${err.message}</p>`;
+      }
+    }
+
+    document.getElementById('refuel-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      if (!GAS_API_URL.startsWith('http')) {
+        showToast('https://script.google.com/macros/s/AKfycbxQYHjSCEVCUN2lvkIpwRYD3qcnfFrpum3MjIjvMVhS6SGc1OeNRErWU2CLJnT-oVlnmQ/exec');
+        return;
+      }
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      btn.textContent = '寫入中...';
+
+      const payload = {
+        datetime: document.getElementById('datetime').value.trim() || formatNow(),
+        liters: document.getElementById('liters').value,
+        amount: document.getElementById('amount').value,
+        odometer: document.getElementById('odometer').value
+      };
+
+      try {
+        // 使用 text/plain 避開瀏覽器 CORS OPTIONS 預檢，GAS 後端照樣可 JSON.parse
+        const res = await fetch(GAS_API_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.message || '寫入失敗');
+
+        render(json.records);
+        document.getElementById('liters').value = '';
+        document.getElementById('amount').value = '';
+        document.getElementById('odometer').value = '';
+        document.getElementById('live-preview').style.display = 'none';
+        setNow();
+        showToast('已成功寫入 Google 試算表！');
+      } catch (err) {
+        showToast('寫入失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '＋ 寫入 Google 試算表';
+      }
+    });
+
+    ['liters', 'amount', 'odometer'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updatePreview);
+    });
+
+    setNow();
+    loadFromSheet();
+  </script>
+</body>
+</html>
