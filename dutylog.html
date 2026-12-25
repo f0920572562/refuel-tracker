@@ -1,0 +1,4408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>留駐服務日誌系統</title>
+<style>
+  :root {
+    --navy: #1e3a5f;
+    --navy-dark: #152a45;
+    --navy-light: #e8eff7;
+    --slate: #334155;
+    --muted: #64748b;
+    --bg: #f3f6fa;
+    --card: #ffffff;
+    --border: #dbe3ec;
+    --border-strong: #94a3b8;
+    --accent: #0f766e;
+    --accent-bg: #e6f6f4;
+    --green: #15803d;
+    --green-bg: #dcfce7;
+    --red: #b91c1c;
+    --red-bg: #fee2e2;
+    --amber: #b45309;
+    --amber-bg: #fef3c7;
+    --blue-bg: #dbeafe;
+    --blue: #1d4ed8;
+    --purple: #6d28d9;
+    --purple-bg: #ede9fe;
+    --radius: 10px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: #0f172a;
+    font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", "Heiti TC", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font-family: inherit; font-size: 14px; }
+
+  /* Header */
+  .app-header {
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 65%, #274c77 100%);
+    color: #fff;
+    padding: 14px 18px 0;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    position: sticky; top: 0; z-index: 40;
+  }
+  .header-inner {
+    max-width: 1220px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .brand-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand-title {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .brand-badge {
+    width: 38px; height: 38px; border-radius: 9px;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 16px; letter-spacing: 1px; flex-shrink: 0;
+  }
+  .brand-title h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.4px; }
+  .brand-title p { margin: 1px 0 0; font-size: 12px; color: rgba(255,255,255,0.78); }
+  .header-status {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .mode-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.25);
+  }
+  .mode-pill.cloud { background: rgba(16, 185, 129, 0.24); border-color: rgba(167, 243, 208, 0.55); }
+  .mode-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; }
+  .mode-pill.cloud .dot { background: #34d399; }
+  .mode-pill.err { background: rgba(239, 68, 68, 0.28); border-color: rgba(254, 202, 202, 0.65); }
+  .mode-pill.err .dot { background: #f87171; }
+  .app-header { padding: 12px 18px 0; }
+  .brand-title h1 { font-size: 18px; letter-spacing: 0.6px; }
+
+  /* Tabs */
+  .nav-tabs {
+    display: flex; gap: 4px; overflow-x: auto; padding-bottom: 0; scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-tab {
+    border: none; background: transparent; color: rgba(255,255,255,0.8);
+    padding: 9px 14px; font-size: 13.5px; font-weight: 600;
+    border-radius: 8px 8px 0 0; cursor: pointer; white-space: nowrap;
+    transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .nav-tab:hover { background: rgba(255,255,255,0.1); color: #fff; }
+  .nav-tab.active { background: var(--bg); color: var(--navy); }
+  .tab-count {
+    font-size: 11px; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255,255,255,0.22); color: #fff;
+  }
+  .nav-tab.active .tab-count { background: var(--navy-light); color: var(--navy); }
+
+  /* Main Container */
+  .main-wrap {
+    max-width: 1220px; margin: 16px auto 64px; padding: 0 14px;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeIn 0.16s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Cards & Controls */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 16px; margin-bottom: 14px;
+  }
+  .card-title {
+    margin: 0 0 12px; font-size: 15px; font-weight: 700; color: var(--navy);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;
+  }
+  .field-inline { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+  .field-inline.grow { flex: 1; min-width: 210px; }
+  label.lbl { font-size: 12px; font-weight: 600; color: var(--slate); }
+  .input, select.input, textarea.input {
+    width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1;
+    border-radius: 7px; background: #fff; color: #0f172a;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input:focus {
+    outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+  }
+  textarea.input { resize: vertical; min-height: 76px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 13px; border-radius: 7px; border: 1px solid transparent;
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: all 0.15s; min-height: 36px;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--navy-dark); }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-accent:hover:not(:disabled) { background: #0d5e58; }
+  .btn-outline { background: #fff; color: var(--navy); border-color: #cbd5e1; }
+  .btn-outline:hover:not(:disabled) { background: var(--navy-light); border-color: var(--navy); }
+  .btn-danger { background: #fff; color: var(--red); border-color: #fca5a5; }
+  .btn-danger:hover:not(:disabled) { background: var(--red-bg); }
+  .btn-amber { background: var(--amber-bg); color: var(--amber); border-color: #fcd34d; }
+  .btn-amber:hover:not(:disabled) { background: #fde68a; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; min-height: 30px; }
+  .btn-touch { min-height: 44px; padding: 10px 16px; font-size: 14.5px; }
+  .btn-expand {
+    width: 100%; border: 1.5px dashed #64748b; background: #f8fafc; color: var(--navy);
+    padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    transition: all 0.15s; min-height: 44px;
+  }
+  .btn-expand:hover:not(:disabled) { background: var(--navy-light); border-color: var(--navy); border-style: solid; }
+  .btn-expand:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* Alerts & Badges */
+  .alert {
+    border-radius: 8px; padding: 10px 13px; margin-bottom: 12px;
+    font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    border: 1px solid transparent;
+  }
+  .alert-warn { background: var(--amber-bg); color: #78350f; border-color: #fcd34d; }
+  .alert-info { background: var(--navy-light); color: var(--navy-dark); border-color: #bfdbfe; }
+  .alert-danger { background: var(--red-bg); color: #7f1d1d; border-color: #fca5a5; }
+  .alert-success { background: var(--green-bg); color: #14532d; border-color: #86efac; }
+  .alert-edit { background: #eff6ff; color: #1e3a8a; border: 1.5px solid #60a5fa; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  }
+  .badge-morning { background: #fef3c7; color: #92400e; }
+  .badge-night { background: #e0e7ff; color: #3730a3; }
+  .badge-ver { background: var(--navy-light); color: var(--navy); }
+  .badge-create { background: var(--green-bg); color: var(--green); }
+  .badge-update { background: var(--blue-bg); color: var(--blue); }
+  .badge-fix { background: var(--amber-bg); color: var(--amber); }
+  .badge-restore { background: var(--purple-bg); color: var(--purple); }
+  .badge-delete { background: var(--red-bg); color: var(--red); }
+
+  /* Official A4 Sheet B2:O30 Preview */
+  .sheet-scroll { overflow-x: auto; padding: 8px 0; }
+  .a4-paper {
+    width: 190mm; max-width: 100%; min-width: 680px;
+    margin: 0 auto; background: #fff;
+    padding: 12px; border: 1px solid #cbd5e1;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+  }
+  table.official-form {
+    width: 100%; border-collapse: collapse; table-layout: fixed;
+    color: #000; font-size: 11.5px; line-height: 1.3;
+    border: 2px solid #000;
+  }
+  table.official-form td, table.official-form th {
+    border: 1px solid #000;
+    padding: 4px 5px;
+    vertical-align: middle;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+  table.official-form .form-title {
+    font-size: 18px; font-weight: 800; text-align: center;
+    letter-spacing: 2px; padding: 8px 6px; background: #fff;
+  }
+  table.official-form .vtext {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    text-align: center;
+    font-weight: 700;
+    letter-spacing: 3px;
+    padding: 6px 2px;
+    background: #fafafa;
+    line-height: 1.25;
+  }
+  table.official-form .meta-lbl {
+    font-weight: 700; text-align: center; background: #fafafa; font-size: 11.5px;
+  }
+  table.official-form .col-hdr {
+    font-weight: 700; text-align: center; background: #fafafa; font-size: 11.5px;
+  }
+  table.official-form .center { text-align: center; }
+  table.official-form .left { text-align: left; }
+  table.official-form .work-row td { height: 26px; vertical-align: middle; }
+  table.official-form .equip-val td { height: 26px; text-align: center; font-weight: 700; font-size: 12px; }
+  table.official-form .sign-row td { height: 25px; text-align: center; }
+  table.official-form .sign-row td.handover-cell,
+  table.official-form td.handover-cell {
+    vertical-align: top; text-align: left !important; padding: 6px 7px; white-space: pre-wrap;
+    word-break: break-all; overflow-wrap: anywhere; line-height: 1.45;
+  }
+  table.official-form .review-box { height: 52px; vertical-align: top; padding: 6px 8px; white-space: pre-wrap; }
+  table.official-form .sig-footer td { height: 28px; border-top: 1px solid #000; padding: 4px 8px; font-weight: 700; }
+  .sci-flag { background: #fef3c7; color: #92400e; padding: 0 3px; border-radius: 3px; font-weight: 700; }
+  .form-footnote {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 6px; font-size: 10.5px; color: #475569;
+  }
+
+  /* Mobile Form Layout */
+  .form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid #cbd5e1; background: #f8fafc; color: var(--slate);
+    padding: 6px 11px; border-radius: 999px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+    transition: all 0.12s;
+  }
+  .chip:hover { background: var(--navy-light); border-color: var(--navy); }
+  .chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  /* Collapsible dynamic rows */
+  .section-meta {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .dyn-row {
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    background: #f8fafc; margin-bottom: 9px;
+  }
+  .dyn-row-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+  }
+  .dyn-num {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-weight: 700; font-size: 13px; color: var(--navy);
+  }
+  .dyn-grid-work {
+    display: grid; grid-template-columns: 165px 1fr; gap: 10px; align-items: start;
+  }
+  .dyn-grid-sign {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .time-input-wrap { display: flex; gap: 4px; align-items: center; }
+  .time-input-wrap .input { flex: 1; min-width: 0; }
+  .time24-wrap { flex-wrap: nowrap; }
+  .time24-wrap .time24-sel { flex: 1 1 0; min-width: 58px; padding: 8px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+  .time24-sep { font-weight: 800; color: var(--slate); flex-shrink: 0; }
+  .stepper-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px;
+  }
+  .stepper-card {
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: #f8fafc;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .stepper-card .s-name { font-size: 12.5px; font-weight: 700; color: var(--slate); text-align: center; }
+  .stepper-ctrl { display: flex; align-items: center; gap: 4px; }
+  .stepper-ctrl button {
+    width: 34px; height: 34px; border-radius: 6px; border: 1px solid #cbd5e1;
+    background: #fff; font-weight: 800; cursor: pointer; font-size: 16px; color: var(--navy);
+  }
+  .stepper-ctrl button:hover { background: var(--navy-light); }
+  .stepper-ctrl input { text-align: center; font-weight: 700; min-width: 0; flex: 1; padding: 6px 4px; }
+
+  .sticky-mobile-actions {
+    position: sticky; bottom: 0; z-index: 25;
+    background: rgba(255,255,255,0.96); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: space-between; align-items: center;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Subtabs & KPI */
+  .subtabs {
+    display: inline-flex; background: #e2e8f0; border-radius: 8px; padding: 3px; gap: 3px; margin-bottom: 14px;
+  }
+  .subtab {
+    border: none; background: transparent; padding: 7px 14px; border-radius: 6px;
+    font-size: 13px; font-weight: 700; color: var(--slate); cursor: pointer;
+  }
+  .subtab.active { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; margin-bottom: 14px;
+  }
+  .kpi-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-val { font-size: 24px; font-weight: 800; color: var(--navy); line-height: 1.15; }
+  .kpi-lbl { font-size: 12px; color: var(--muted); margin-top: 3px; font-weight: 600; }
+  .kpi-card.warn .kpi-val { color: var(--amber); }
+  .kpi-card.accent .kpi-val { color: var(--accent); }
+
+  /* Data Table */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+  table.data-table th {
+    background: #f1f5f9; color: var(--navy); font-weight: 700;
+    padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap;
+  }
+  table.data-table td {
+    padding: 9px 10px; border-bottom: 1px solid #eef2f6; vertical-align: middle;
+  }
+  table.data-table tr:hover td { background: #f8fafc; }
+  .action-group { display: flex; flex-wrap: wrap; gap: 4px; }
+  .btn-soft-primary { background: var(--navy-light); color: var(--navy); border-color: #bfdbfe; }
+  .btn-soft-primary:hover:not(:disabled) { background: #dbeafe; border-color: var(--navy); }
+
+  /* Manage Toolbar & Tools Drawer */
+  .manage-toolbar-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .manage-filter-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; }
+  .manage-filter-grid .flt-kw { max-width: 240px; }
+  .manage-filter-grid .flt-select { width: auto; min-width: 112px; }
+  .manage-filter-grid .flt-date-wrap { display: flex; align-items: center; gap: 6px; }
+  .manage-filter-grid .flt-date-wrap input { width: auto; }
+  .manage-filter-grid .flt-sort { width: auto; min-width: 196px; }
+  .th-sortable { cursor: pointer; user-select: none; transition: background 0.12s; }
+  .th-sortable:hover { background: #e2e8f0 !important; }
+  body:not(.admin-unlocked) .th-sortable { cursor: default; }
+  body:not(.admin-unlocked) .th-sortable:hover { background: #f1f5f9 !important; }
+  .th-sort-ind { display: inline-block; margin-left: 3px; font-size: 11px; color: var(--navy); font-weight: 800; }
+  .rec-time-sub { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+  .tools-toggle-btn { display: none; }
+  .tools-panel { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .tools-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .manage-result-bar {
+    display: none; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 2px; margin-bottom: 8px;
+  }
+
+  /* Audit Toolbar */
+  .audit-toolbar-wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .audit-filter-grid { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; align-items: center; }
+  .audit-filter-grid .aud-kw { max-width: 220px; }
+  .audit-filter-grid .aud-select { width: auto; }
+  .audit-filter-grid .aud-idx { width: auto; max-width: 260px; }
+
+  /* Mobile Record Cards (hidden on desktop) */
+  .mobile-record-cards { display: none; }
+  .rec-card {
+    background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--navy);
+    border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .rec-card.has-warn { border-left-color: var(--amber); }
+  .rec-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .rec-card-title {
+    font-size: 14px; font-weight: 700; color: var(--navy); line-height: 1.35;
+    word-break: break-all; overflow-wrap: anywhere; flex: 1; min-width: 0;
+  }
+  .rec-card-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; flex-shrink: 0; }
+  .warn-pill {
+    display: inline-flex; align-items: center; font-size: 11px; font-weight: 700;
+    padding: 1px 6px; border-radius: 999px; background: var(--amber-bg); color: var(--amber);
+    margin-left: 4px; vertical-align: middle;
+  }
+  .rec-card-meta {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
+    background: #f8fafc; border: 1px solid #eef2f6; border-radius: 7px; padding: 8px 10px;
+  }
+  .rec-card-notes {
+    display: flex; flex-direction: column; gap: 6px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 8px 10px;
+  }
+  .rec-note-block { display: flex; flex-direction: column; gap: 2px; }
+  .rec-note-block + .rec-note-block { padding-top: 6px; border-top: 1px dashed #cbd5e1; }
+  .rec-note-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .rec-note-lbl { font-size: 11.5px; font-weight: 700; color: var(--navy); }
+  .rec-note-text {
+    font-size: 12.5px; color: #0f172a; line-height: 1.45;
+    white-space: pre-line; word-break: break-word; overflow-wrap: anywhere;
+  }
+  .rec-note-text.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .rec-note-toggle {
+    border: none; background: transparent; padding: 0;
+    font-size: 11.5px; font-weight: 700; color: var(--navy);
+    cursor: pointer; text-decoration: underline; flex-shrink: 0;
+  }
+  .rec-note-toggle:hover { color: var(--accent); }
+  .mc-item { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 12.5px; }
+  .mc-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); flex-shrink: 0; }
+  .mc-val { font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
+  .rec-card-updated { font-size: 11.5px; color: var(--muted); line-height: 1.4; word-break: break-all; }
+  .rec-card-actions {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+    padding-top: 8px; border-top: 1px dashed var(--border);
+  }
+  body.admin-unlocked .rec-card-actions {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .rec-card-actions .btn { width: 100%; min-height: 38px; padding: 6px 4px; font-size: 12.5px; }
+  .rec-card-empty {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 26px 16px; text-align: center; color: var(--muted);
+  }
+  .import-controls-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+
+  /* Timeline & Diff */
+  .timeline { display: flex; flex-direction: column; gap: 12px; }
+  .tl-item {
+    border: 1px solid var(--border); border-left: 4px solid var(--navy);
+    border-radius: 8px; background: #fff; padding: 12px 14px;
+  }
+  .tl-item.act-CREATE { border-left-color: var(--green); }
+  .tl-item.act-UPDATE { border-left-color: var(--blue); }
+  .tl-item.act-FIX_WEEKDAY { border-left-color: var(--amber); }
+  .tl-item.act-RESTORE { border-left-color: var(--purple); }
+  .tl-item.act-DELETE { border-left-color: var(--red); }
+  .tl-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;
+  }
+  .tl-meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tl-summary { font-weight: 600; color: #0f172a; margin: 4px 0 8px; }
+  table.diff-table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; table-layout: fixed;
+  }
+  table.diff-table th, table.diff-table td {
+    border: 1px solid #e2e8f0; padding: 5px 7px; vertical-align: top;
+    word-break: break-all; overflow-wrap: anywhere;
+  }
+  table.diff-table th { background: #f8fafc; color: var(--slate); text-align: left; }
+  .diff-before { background: var(--red-bg); color: var(--red); text-decoration: line-through; }
+  .diff-after { background: var(--green-bg); color: var(--green); font-weight: 700; }
+  .snap-box {
+    margin-top: 8px; padding: 10px; border-radius: 6px; background: #f8fafc; border: 1px solid #e2e8f0;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; font-size: 12px;
+  }
+  .snap-item { background: #fff; border: 1px solid #eef2f6; border-radius: 4px; padding: 4px 7px; word-break: break-all; }
+  .snap-item b { color: var(--navy); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+    z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 12px; width: 100%; max-width: 780px;
+    max-height: 88vh; display: flex; flex-direction: column;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.28); overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--navy-light);
+  }
+  .modal-head h3 { margin: 0; font-size: 16px; color: var(--navy); }
+  .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+  .modal-foot {
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; background: #f8fafc;
+  }
+
+  /* Toast */
+  .toast-wrap {
+    position: fixed; right: 16px; bottom: 18px; z-index: 200;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .toast {
+    background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    animation: slideUp 0.18s ease-out; pointer-events: auto;
+  }
+  .toast.ok { background: #0f766e; }
+  .toast.warn { background: #b45309; }
+  .toast.err { background: #b91c1c; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Responsive & Mobile Navigation */
+  @media screen and (max-width: 767px) {
+    .app-header { padding: 10px 12px 0; }
+    .brand-title h1 { font-size: 16px; }
+    .nav-tabs { width: 100%; }
+    .nav-tab[data-tab="single"],
+    .nav-tab[data-tab="merge"],
+    .desktop-only,
+    #tab-single,
+    #tab-merge,
+    body.admin-unlocked .nav-tab[data-tab="single"],
+    body.admin-unlocked .desktop-only {
+      display: none !important;
+    }
+    .nav-tab[data-tab="form"],
+    .nav-tab[data-tab="manage"] {
+      flex: 1;
+      justify-content: center;
+      padding: 10px 8px;
+      font-size: 13.5px;
+    }
+    .dyn-grid-work { grid-template-columns: 1fr; }
+    .dyn-grid-sign { grid-template-columns: 1fr 1fr; }
+    .main-wrap { padding: 0 10px; margin-top: 12px; }
+    .card { padding: 12px; margin-bottom: 11px; }
+
+    .kpi-grid { grid-template-columns: repeat(6, 1fr); gap: 7px; margin-bottom: 12px; }
+    .kpi-card { padding: 9px 6px; text-align: center; grid-column: span 2; }
+    .kpi-card:nth-child(n+4) { grid-column: span 3; }
+    .kpi-val { font-size: 19px; }
+    .kpi-lbl { font-size: 11px; line-height: 1.25; }
+
+    .subtabs { display: flex; width: 100%; margin-bottom: 12px; }
+    .subtab { flex: 1; text-align: center; padding: 9px 8px; min-height: 38px; }
+
+    .manage-filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+    .manage-filter-grid .flt-kw { grid-column: 1 / -1; max-width: none; }
+    .manage-filter-grid .flt-select { width: 100%; min-width: 0; }
+    .manage-filter-grid .flt-date-wrap { grid-column: 1 / -1; width: 100%; }
+    .manage-filter-grid .flt-date-wrap input { flex: 1; width: 100%; min-width: 0; }
+    .manage-filter-grid .flt-sort { grid-column: 1 / -1; width: 100%; min-width: 0; }
+    .manage-toolbar-top { flex-direction: column; align-items: stretch; gap: 8px; }
+    .manage-action-row { width: 100%; }
+    .manage-action-row .btn-admin-trigger { width: 100%; min-height: 40px; }
+    .tools-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .tools-row .btn {
+      width: 100%; min-height: 38px; padding: 7px 6px; font-size: 12px;
+      white-space: normal; line-height: 1.25; text-align: center;
+    }
+    .tools-row .btn-span-full { grid-column: 1 / -1; }
+    .manage-result-bar { display: flex; }
+
+    .desktop-table-card { display: none !important; }
+    .mobile-record-cards { display: flex; flex-direction: column; gap: 10px; }
+
+    .audit-toolbar-wrap { flex-direction: column; align-items: stretch; gap: 8px; }
+    .audit-filter-grid { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; }
+    .audit-filter-grid .aud-kw,
+    .audit-filter-grid .aud-select,
+    .audit-filter-grid .aud-idx { width: 100%; max-width: none; }
+    .audit-export-btn { width: 100%; min-height: 38px; }
+
+    .tl-item { padding: 11px 12px; }
+    .tl-head { flex-direction: column; align-items: stretch; gap: 6px; }
+    .tl-meta { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .tl-meta .btn { width: 100%; margin-top: 4px; min-height: 36px; }
+    .tl-snap-btn { width: 100%; min-height: 36px; }
+    table.diff-table,
+    table.diff-table tbody,
+    table.diff-table tr,
+    table.diff-table td { display: block; width: 100% !important; }
+    table.diff-table thead { display: none; }
+    table.diff-table tr {
+      border: 1px solid #e2e8f0; border-radius: 7px; overflow: hidden;
+      margin-bottom: 8px; background: #fff;
+    }
+    table.diff-table tr:last-child { margin-bottom: 0; }
+    table.diff-table td {
+      border: none; border-bottom: 1px solid #eef2f6; padding: 6px 9px;
+      font-size: 12.5px; line-height: 1.45;
+    }
+    table.diff-table td:last-child { border-bottom: none; }
+    table.diff-table td:nth-child(1) {
+      background: #f1f5f9; color: var(--navy); font-weight: 700;
+      font-size: 12px; padding: 5px 9px;
+    }
+    table.diff-table td[data-label]::before {
+      content: attr(data-label) "：";
+      font-weight: 700; font-size: 11.5px; margin-right: 2px;
+      display: inline-block; text-decoration: none;
+    }
+    table.diff-table td.diff-before { text-decoration: none; }
+    table.diff-table td.diff-before .diff-val { text-decoration: line-through; }
+    .snap-box { grid-template-columns: 1fr; padding: 8px; gap: 5px; }
+
+    .modal-backdrop { padding: 8px; }
+    .modal-box { max-height: 92vh; border-radius: 10px; }
+    .modal-head { padding: 11px 13px; }
+    .modal-head h3 { font-size: 14.5px; line-height: 1.35; word-break: break-all; }
+    .modal-body { padding: 12px; }
+    .modal-foot { padding: 10px 12px; }
+    .modal-foot .btn { flex: 1 1 auto; min-height: 40px; font-size: 13px; }
+    #submitModalFoot .btn { flex: 0 0 auto; min-width: 160px; }
+    .del-confirm-foot .btn { flex: 1 1 0; }
+    .locked-notice-foot .btn { flex: 0 0 auto; min-width: 160px; }
+    .import-controls-row { flex-direction: column; align-items: stretch; gap: 7px; }
+    .import-controls-row select { width: 100% !important; }
+  }
+
+  /* Admin-Only Gating */
+  .admin-only,
+  .admin-only-block,
+  .admin-only-flex,
+  .admin-only-grid { display: none !important; }
+  body.admin-unlocked .admin-only { display: inline-flex !important; }
+  body.admin-unlocked .admin-only-block { display: block !important; }
+  body.admin-unlocked .admin-only-flex { display: flex !important; }
+  body.admin-unlocked .admin-only-grid { display: grid !important; }
+  body:not(.admin-unlocked) #tab-single,
+  body:not(.admin-unlocked) #manageSubAudit,
+  body:not(.admin-unlocked) .manage-filter-grid,
+  body:not(.admin-unlocked) #manageResultBar,
+  body:not(.admin-unlocked) #thSortIndex,
+  body:not(.admin-unlocked) .col-rec-index,
+  body:not(.admin-unlocked) .rec-card-title { display: none !important; }
+  body.admin-unlocked .manage-public-info,
+  body.admin-unlocked .merge-auto-hint { display: none !important; }
+
+  .manage-toolbar-card { padding: 12px 16px; }
+  .manage-toolbar-top {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .manage-public-info {
+    display: flex; align-items: center; gap: 10px; flex: 1; min-width: 240px; flex-wrap: wrap;
+  }
+  .manage-public-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    background: var(--navy-light); color: var(--navy);
+    border: 1px solid #bfdbfe; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  }
+  .manage-public-desc {
+    font-size: 12.5px; color: var(--muted); line-height: 1.45;
+  }
+  .btn-admin-trigger {
+    background: var(--navy-light); color: var(--navy); border: 1px solid #bfdbfe;
+    min-height: 38px; padding: 7px 16px; font-size: 13px; font-weight: 700; border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-admin-trigger:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .btn-admin-trigger svg { flex-shrink: 0; }
+
+  .merge-toolbar-top {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;
+  }
+  .merge-auto-hint {
+    flex: 1; min-width: 200px; display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+    background: #f8fafc; color: var(--slate); border: 1px solid var(--border);
+    min-height: 38px;
+  }
+  .merge-print-wrap { display: flex; align-items: center; flex-shrink: 0; margin-left: auto; }
+  .merge-print-wrap .btn { min-height: 38px; }
+  .badge-expired {
+    background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;
+    margin-left: 5px; font-size: 11px; padding: 1px 6px;
+  }
+  .rec-card.is-expired,
+  .rec-card.is-readonly { border-left-color: #94a3b8; }
+  tr.row-expired td,
+  tr.row-readonly td { background: #f8fafc; color: #475569; }
+  tr.row-expired:hover td,
+  tr.row-readonly:hover td { background: #f1f5f9; }
+  .badge-readonly {
+    background: #e2e8f0; color: #475569; border: 1px solid #cbd5e1;
+    margin-left: 5px; font-size: 11px; padding: 1px 6px;
+  }
+  .badge-hist {
+    background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+    margin-left: 5px; font-size: 11px; padding: 1px 6px;
+  }
+
+  .btn.btn-locked,
+  .btn.btn-locked:hover,
+  .btn.btn-locked:focus {
+    background: #f1f5f9;
+    color: #64748b;
+    border-color: #cbd5e1;
+    opacity: 0.68;
+    cursor: pointer;
+  }
+
+  .locked-notice-box { max-width: 390px; }
+  .locked-notice-head { background: var(--amber-bg); border-bottom-color: #fde68a; }
+  .locked-notice-head h3 { color: var(--amber); }
+  .locked-notice-body {
+    text-align: center; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .locked-notice-icon {
+    width: 48px; height: 48px; border-radius: 50%; margin: 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--amber-bg); color: var(--amber); border: 2px solid #fcd34d;
+    font-size: 24px; font-weight: 800;
+  }
+  .locked-notice-target {
+    font-size: 13.5px; font-weight: 700; color: var(--navy);
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 12px; word-break: break-all;
+  }
+  .locked-notice-msg {
+    margin: 0; font-size: 15px; font-weight: 700; color: #78350f; line-height: 1.6;
+  }
+  .locked-notice-foot { justify-content: center; }
+  .locked-notice-foot .btn { min-width: 140px; flex: 0 0 auto; }
+
+  #submitModalFoot { justify-content: center; }
+  #submitModalFoot .btn { min-width: 150px; flex: 0 0 auto; }
+
+  .del-confirm-box { max-width: 390px; }
+  .del-confirm-head { background: var(--red-bg); border-bottom-color: #fecaca; }
+  .del-confirm-head h3 { color: var(--red); }
+  .del-confirm-body {
+    text-align: center; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .del-confirm-icon {
+    width: 48px; height: 48px; border-radius: 50%; margin: 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--red-bg); color: var(--red); border: 2px solid #fca5a5;
+    font-size: 24px; font-weight: 800;
+  }
+  .del-confirm-target {
+    font-size: 13.5px; font-weight: 700; color: var(--navy);
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 12px; word-break: break-all;
+  }
+  .del-confirm-msg {
+    margin: 0; font-size: 15px; font-weight: 700; color: #7f1d1d; line-height: 1.6;
+  }
+  .del-confirm-foot { justify-content: center; gap: 10px; }
+  .del-confirm-foot .btn { min-width: 112px; flex: 0 0 auto; }
+  .btn-danger-solid { background: var(--red); color: #fff; border-color: var(--red); }
+  .btn-danger-solid:hover:not(:disabled) { background: #991b1b; border-color: #991b1b; }
+
+  .req-star { color: var(--red); font-weight: 800; margin-left: 2px; }
+  .req-tag {
+    display: inline-flex; align-items: center;
+    padding: 1px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 700;
+    background: var(--red-bg); color: var(--red);
+    border: 1px solid #fca5a5; margin-left: 6px;
+  }
+  .input.field-invalid {
+    border-color: var(--red) !important;
+    background: #fef2f2 !important;
+    box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14) !important;
+  }
+  .dyn-row.row-invalid {
+    border-color: var(--red) !important;
+    background: #fef2f2 !important;
+  }
+
+  .equip-body { margin-top: 12px; display: none; }
+  .equip-body.open { display: block; }
+  .card-title.equip-head { margin-bottom: 0; }
+  .card-title.equip-head .equip-head-title { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .manage-action-row {
+    display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  body.admin-unlocked .btn-admin-trigger { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .admin-tools-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; font-weight: 700; color: var(--navy);
+    background: var(--navy-light); border: 1px solid #bfdbfe;
+    border-radius: 7px; padding: 6px 10px;
+  }
+  .admin-pwd-err {
+    color: var(--red); background: var(--red-bg); border: 1px solid #fca5a5;
+    border-radius: 6px; padding: 6px 9px; font-size: 12.5px; margin-top: 8px; display: none;
+  }
+
+  /* Strict Cloud-Only Blocking Overlay */
+  .cloud-lock-overlay {
+    position: fixed; inset: 0; z-index: 9990;
+    background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 60%, #274c77 100%);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  body.cloud-locked { overflow: hidden; }
+  body.cloud-locked .app-header,
+  body.cloud-locked .main-wrap,
+  body.cloud-locked .modal-backdrop { display: none !important; }
+  body.cloud-locked .cloud-lock-overlay { display: flex !important; }
+  .cloud-lock-card {
+    background: #fff; color: #0f172a; border-radius: 14px;
+    width: 100%; max-width: 440px; padding: 28px 22px; text-align: center;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.34);
+  }
+  .cloud-lock-icon {
+    width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 800;
+  }
+  .cloud-lock-icon.err { background: var(--red-bg); color: var(--red); border: 2px solid #fca5a5; }
+  .cloud-lock-icon.warn { background: var(--amber-bg); color: var(--amber); border: 2px solid #fcd34d; }
+  .cloud-spinner {
+    width: 42px; height: 42px; border: 4px solid #dbe3ec; border-top-color: var(--navy);
+    border-radius: 50%; margin: 0 auto 16px;
+    animation: cloudSpin 0.85s linear infinite;
+  }
+  @keyframes cloudSpin { to { transform: rotate(360deg); } }
+  .cloud-lock-card h2 { margin: 0 0 8px; font-size: 19px; color: var(--navy); }
+  .cloud-lock-card p { margin: 0 0 14px; font-size: 13.5px; color: var(--slate); line-height: 1.6; }
+  .cloud-lock-detail {
+    text-align: left; font-size: 12.5px; line-height: 1.5;
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; margin: 12px 0; word-break: break-all;
+  }
+  .cloud-lock-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+  .cloud-lock-actions .btn { flex: 1 1 140px; min-height: 42px; }
+  .cloud-lock-sub { margin-top: 12px; font-size: 11.5px; color: var(--muted); }
+
+  /* Print Styles — ONLY B2:O30 A4 Portrait */
+  @page { size: A4 portrait; margin: 10mm; }
+  @media print {
+    html, body { background: #fff !important; font-size: 11px !important; }
+    body.cloud-locked .cloud-lock-overlay { display: flex !important; }
+    body.cloud-locked .tab-panel { display: none !important; }
+    .app-header, .no-print, .toast-wrap, .modal-backdrop, .sticky-mobile-actions, .alert { display: none !important; }
+    .main-wrap { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+    .tab-panel { display: none !important; }
+    body.print-target-single #tab-single { display: block !important; }
+    body.print-target-merge #tab-merge { display: block !important; }
+    .card { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; background: #fff !important; }
+    .sheet-scroll { overflow: visible !important; padding: 0 !important; }
+    .a4-paper {
+      width: 100% !important; min-width: 0 !important; max-width: none !important;
+      border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important;
+    }
+    table.official-form { page-break-inside: avoid; break-inside: avoid; }
+    .sci-flag { background: none !important; color: #000 !important; padding: 0 !important; }
+    .form-footnote { display: flex !important; color: #333 !important; }
+  }
+</style>
+</head>
+<body class="print-target-merge cloud-locked">
+
+<!-- Full-Screen Cloud-Only Gate Overlay -->
+<div id="cloudLockOverlay" class="cloud-lock-overlay no-print" role="alertdialog" aria-modal="true" aria-labelledby="cloudLockTitle">
+  <div class="cloud-lock-card">
+    <div id="cloudLockVisual"><div class="cloud-spinner"></div></div>
+    <h2 id="cloudLockTitle">正在連線雲端...</h2>
+    <p id="cloudLockMsg">正在驗證網路連線並讀取 Google 試算表資料，請稍候。</p>
+    <div id="cloudLockDetail" class="cloud-lock-detail" style="display:none;"></div>
+    <div id="cloudLockActions" class="cloud-lock-actions" style="display:none;"></div>
+    <div class="cloud-lock-sub">留駐服務日誌系統｜僅限網路雲端連線使用</div>
+  </div>
+</div>
+
+<header class="app-header no-print">
+  <div class="header-inner">
+    <div class="brand-row">
+      <div class="brand-title">
+        <h1>留駐服務日誌系統</h1>
+      </div>
+      <div class="header-status">
+        <span id="connPill" class="mode-pill"><span class="dot"></span><span id="connText">連線中</span></span>
+        <button id="btnCloudRefresh" class="btn btn-sm btn-outline" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.35);display:none;" onclick="syncFromCloud()">同步</button>
+      </div>
+    </div>
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab admin-only" data-tab="single" onclick="switchTab('single')">單筆套印</button>
+      <button class="nav-tab active" data-tab="merge" onclick="switchTab('merge')">合併套印（早晚班）</button>
+      <button class="nav-tab" data-tab="form" onclick="switchTab('form')">日誌填寫</button>
+      <button class="nav-tab" data-tab="manage" onclick="switchTab('manage')">記錄修改 <span id="tabRecCount" class="tab-count">0</span></button>
+    </nav>
+  </div>
+</header>
+
+<main class="main-wrap">
+  <div id="globalCloudBanner" class="no-print" style="display:none;"></div>
+
+  <!-- TAB 1: SINGLE PRINT -->
+  <section id="tab-single" class="tab-panel">
+    <div class="card no-print">
+      <div class="toolbar">
+        <div class="field-inline">
+          <label class="lbl" for="singleUnitFilter">篩選留駐單位</label>
+          <select id="singleUnitFilter" class="input" onchange="refreshSingleDropdown()"></select>
+        </div>
+        <div class="field-inline grow">
+          <label class="lbl" for="singleSelect">選擇套印紀錄（對應 R2 下拉選單）</label>
+          <select id="singleSelect" class="input" onchange="renderSingleSheet()"></select>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button class="btn btn-outline" onclick="editCurrentSingle()">編輯此筆</button>
+          <button class="btn btn-outline admin-only" onclick="openSingleHistory()">修改歷程 <span id="singleVerBadge" class="badge badge-ver">v1</span></button>
+          <button class="btn btn-primary" onclick="printSheet('single')">列印 A4 直式</button>
+        </div>
+      </div>
+    </div>
+    <div id="singleAlerts" class="no-print"></div>
+    <div class="card">
+      <div class="sheet-scroll" id="singleSheetContainer"></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: MERGE PRINT -->
+  <section id="tab-merge" class="tab-panel active">
+    <div class="card no-print">
+      <div class="merge-toolbar-top">
+        <div class="field-inline" style="min-width:160px;">
+          <label class="lbl" for="mergeUnit">留駐單位</label>
+          <select id="mergeUnit" class="input" onchange="onMergeFilterChange()"></select>
+        </div>
+        <div class="field-inline" style="min-width:165px;">
+          <label class="lbl" for="mergeDate">查詢日期</label>
+          <input id="mergeDate" type="date" class="input" value="2026-12-23" onchange="onMergeFilterChange()">
+        </div>
+        <div class="merge-auto-hint">
+          <span>自動帶入當日早晚班（或同日多筆）紀錄合併（緊湊模式）</span>
+        </div>
+        <div class="merge-print-wrap">
+          <button class="btn btn-primary" onclick="printSheet('merge')">列印合併 A4 直式</button>
+        </div>
+      </div>
+      <div class="toolbar admin-only-flex" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);align-items:flex-end;">
+        <div class="field-inline grow">
+          <label class="lbl" for="mergeMorning">指定早班／第 1 筆紀錄（管理）</label>
+          <select id="mergeMorning" class="input" onchange="renderMergeSheet()"></select>
+        </div>
+        <div class="field-inline grow">
+          <label class="lbl" for="mergeNight">指定晚班／第 2 筆紀錄（管理）</label>
+          <select id="mergeNight" class="input" onchange="renderMergeSheet()"></select>
+        </div>
+        <div class="field-inline" style="min-width:185px;">
+          <label class="lbl">工作紀要合併模式</label>
+          <div style="min-height:36px;display:flex;align-items:center;"><span class="badge badge-ver">緊湊模式（依序串接 1–15）</span></div>
+        </div>
+        <div class="field-inline" style="min-width:185px;">
+          <label class="lbl" for="mergeEquipMode">裝備數量取用</label>
+          <select id="mergeEquipMode" class="input" onchange="renderMergeSheet()">
+            <option value="morning">優先第 1 筆／早班（空白補後續）</option>
+            <option value="max">兩班較大值</option>
+            <option value="sum">兩班加總</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="mergeAlerts" class="no-print"></div>
+    <div class="card">
+      <div class="sheet-scroll" id="mergeSheetContainer"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MOBILE FORM -->
+  <section id="tab-form" class="tab-panel">
+    <div id="editBanner" class="alert alert-edit" style="display:none;">
+      <div>
+        <strong id="editBannerTitle">正在編輯紀錄</strong>
+        <div id="editBannerSub" style="font-size:12px;margin-top:2px;"></div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-outline admin-only" onclick="openEditingHistory()">檢視此筆修改歷程</button>
+        <button type="button" class="btn btn-sm btn-danger" onclick="cancelEditMode()">取消編輯（改為新增）</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="card-title"><span>一、基本資料與勤務時間 <span class="req-tag">必填</span></span></h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="lbl" for="f_unit">留駐單位 *</label>
+          <select id="f_unit" class="input" onchange="clearFieldInvalid('f_unit')"></select>
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_shift">班別 *</label>
+          <select id="f_shift" class="input" onchange="clearFieldInvalid('f_shift')">
+            <option value="早班">早班</option>
+            <option value="晚班">晚班</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_startDate">起始日期 *</label>
+          <input id="f_startDate" type="date" class="input" onchange="autoSyncWeekdayAndEnd()">
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_startTime_hh">起始時間 *（24小時制）</label>
+          <div class="time-input-wrap time24-wrap">
+            <select id="f_startTime_hh" class="input time24-sel" aria-label="起始小時（24小時制）" onchange="syncTime24Hidden('f_startTime')"></select>
+            <span class="time24-sep">:</span>
+            <select id="f_startTime_mm" class="input time24-sel" aria-label="起始分鐘" onchange="syncTime24Hidden('f_startTime')"></select>
+            <input id="f_startTime" type="hidden" value="">
+            <button type="button" class="btn btn-sm btn-outline" onclick="setNowTime('f_startTime')">現在</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_endDate">結束日期 *</label>
+          <input id="f_endDate" type="date" class="input" onchange="clearFieldInvalid('f_endDate')">
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_endTime_hh">結束時間 *（24小時制）</label>
+          <div class="time-input-wrap time24-wrap">
+            <select id="f_endTime_hh" class="input time24-sel" aria-label="結束小時（24小時制）" onchange="syncTime24Hidden('f_endTime')"></select>
+            <span class="time24-sep">:</span>
+            <select id="f_endTime_mm" class="input time24-sel" aria-label="結束分鐘" onchange="syncTime24Hidden('f_endTime')"></select>
+            <input id="f_endTime" type="hidden" value="">
+            <button type="button" class="btn btn-sm btn-outline" onclick="setNowTime('f_endTime')">現在</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_weekday">星期 *（自動帶入）</label>
+          <select id="f_weekday" class="input" onchange="clearFieldInvalid('f_weekday')">
+            <option value="一">一</option><option value="二">二</option><option value="三">三</option>
+            <option value="四">四</option><option value="五">五</option><option value="六">六</option>
+            <option value="日">日</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_weather">天氣 *</label>
+          <input id="f_weather" type="text" class="input" placeholder="晴 / 陰 / 雨 / 多雲" oninput="onWeatherInput()">
+          <div class="quick-chips" id="weatherChips">
+            <button type="button" class="chip" onclick="pickWeather('晴')">晴</button>
+            <button type="button" class="chip" onclick="pickWeather('多雲')">多雲</button>
+            <button type="button" class="chip" onclick="pickWeather('陰')">陰</button>
+            <button type="button" class="chip" onclick="pickWeather('雨')">雨</button>
+            <button type="button" class="chip" onclick="pickWeather('陣雨')">陣雨</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Work Items (1..15) -->
+    <div class="card">
+      <div class="card-title">
+        <span>二、今日工作紀要（最多 15 項）<span class="req-tag">必填至少 1 項</span></span>
+        <span class="section-meta">
+          <span id="workCountBadge" class="badge badge-ver">已顯示 1 / 15 項</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="collapseTrailingWork()">收合空白項次</button>
+        </span>
+      </div>
+      <div id="workRowsContainer"></div>
+      <button type="button" id="btnAddWork" class="btn-expand" onclick="addWorkRow()">＋ 新增工作紀要（第 2 項）</button>
+    </div>
+
+    <!-- Equipment Steppers (Collapsed by default) -->
+    <div class="card">
+      <h2 class="card-title equip-head">
+        <span class="equip-head-title" onclick="toggleEquipSection()">三、裝備清點（數量）</span>
+        <span class="section-meta">
+          <span id="equipCountBadge" class="badge badge-ver">已填 0 / 7 項</span>
+          <button type="button" id="btnToggleEquip" class="btn btn-sm btn-outline" onclick="toggleEquipSection()" aria-expanded="false">展開填寫 ▾</button>
+        </span>
+      </h2>
+      <div id="equipBody" class="equip-body">
+        <div class="stepper-grid" id="equipSteppers"></div>
+      </div>
+    </div>
+
+    <!-- Handover Notes -->
+    <div class="card">
+      <h2 class="card-title">四、交待或建議事項</h2>
+      <textarea id="f_handover" class="input" rows="3" placeholder="填寫交接重點、設備異常回報或建議事項..."></textarea>
+    </div>
+
+    <!-- Collapsible Sign In/Out (1..5) -->
+    <div class="card">
+      <div class="card-title">
+        <span>五、簽到／簽退紀錄（最多 5 列）</span>
+        <span class="section-meta">
+          <span id="signCountBadge" class="badge badge-ver">已顯示 1 / 5 列</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="collapseTrailingSign()">收合空白列</button>
+        </span>
+      </div>
+      <div id="signRowsContainer"></div>
+      <button type="button" id="btnAddSign" class="btn-expand" onclick="addSignRow()">＋ 新增簽到／簽退紀錄（第 2 列）</button>
+    </div>
+
+    <!-- Signatures & Audit Reason -->
+    <div class="card">
+      <h2 class="card-title"><span>六、核閱與簽章 <span class="req-tag">填表人必填</span></span></h2>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="lbl" for="f_review">三、核閱（主管批示）</label>
+          <textarea id="f_review" class="input" rows="2" placeholder="主管查核意見..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_leader">組長</label>
+          <input id="f_leader" type="text" class="input" placeholder="組長姓名">
+        </div>
+        <div class="form-group">
+          <label class="lbl" for="f_author">填表人 <span class="req-star">*</span></label>
+          <input id="f_author" type="text" class="input" placeholder="請輸入填表人姓名（必填）" oninput="clearFieldInvalid('f_author')">
+        </div>
+        <div class="form-group admin-only-flex">
+          <label class="lbl" for="f_operator">操作人員（管理｜寫入修改歷程）</label>
+          <input id="f_operator" type="text" class="input" placeholder="預設同填表人或現場人員">
+        </div>
+        <div class="form-group full admin-only-flex">
+          <label class="lbl" for="f_changeNote">變更摘要／修改原因（管理｜選填，寫入修改歷程）</label>
+          <input id="f_changeNote" type="text" class="input" placeholder="例如：補登晚班交接時間、更正裝備數量、校正星期">
+        </div>
+      </div>
+    </div>
+
+    <div id="formCloudStatus" class="no-print" style="display:none;margin-bottom:10px;"></div>
+    <div class="sticky-mobile-actions no-print">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="btnCancelEdit" class="btn btn-outline btn-touch" onclick="cancelEditMode()" disabled>取消編輯</button>
+      </div>
+      <button type="button" id="btnSubmitForm" class="btn btn-accent btn-touch" onclick="submitForm()">確定送出</button>
+    </div>
+  </section>
+
+  <!-- TAB 4: MANAGE & AUDIT -->
+  <section id="tab-manage" class="tab-panel">
+    <div class="kpi-grid admin-only-grid" id="kpiGrid"></div>
+
+    <div id="manageSubtabs" class="subtabs no-print admin-only-flex">
+      <button class="subtab active" data-sub="records" onclick="switchManageSub('records')">紀錄總表</button>
+      <button class="subtab" data-sub="audit" onclick="switchManageSub('audit')">全域修改歷程</button>
+    </div>
+
+    <!-- Subtab A: Records Table (Desktop) / Cards (Mobile) -->
+    <div id="manageSubRecords">
+      <div class="card manage-toolbar-card">
+        <div class="manage-toolbar-wrap">
+          <div class="manage-toolbar-top">
+            <div class="manage-filter-grid">
+              <input id="fltKeyword" type="text" class="input flt-kw" placeholder="搜尋日期、單位、紀要、填表人..." oninput="renderManageTable()">
+              <select id="fltUnit" class="input flt-select" onchange="renderManageTable()"></select>
+              <select id="fltShift" class="input flt-select" onchange="renderManageTable()">
+                <option value="">全部班別</option><option value="早班">早班</option><option value="晚班">晚班</option>
+              </select>
+              <div class="flt-date-wrap">
+                <input id="fltDate" type="date" class="input" aria-label="篩選日期" onchange="renderManageTable()">
+                <button type="button" id="btnClearFilters" class="btn btn-sm btn-outline" style="display:none;" onclick="clearManageFilters()">清除篩選</button>
+              </div>
+              <select id="fltSort" class="input flt-select flt-sort" aria-label="排序方式" onchange="onManageSortChange()">
+                <option value="auto">自動排序（最新第 1 筆在上／時間新→舊）</option>
+                <option value="date_desc_time_asc">日期新→舊／當日早→晚</option>
+                <option value="date_asc_time_asc">日期舊→新／當日早→晚</option>
+                <option value="index_desc">紀錄索引（新→舊）</option>
+                <option value="index_asc">紀錄索引（舊→新）</option>
+              </select>
+            </div>
+            <div class="manage-action-row">
+              <button type="button" id="btnAdminToggle" class="btn btn-sm btn-admin-trigger" onclick="onAdminButtonClick()">
+                <svg id="adminBtnIcon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span id="adminBtnLabel">管理</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="manageToolsPanel" class="tools-panel admin-only-flex">
+            <div class="admin-tools-header">
+              <span>管理模式已解鎖（所有匯入與範例均直接寫入雲端）</span>
+              <button type="button" class="btn btn-sm btn-outline" style="min-height:26px;padding:2px 8px;font-size:11.5px;" onclick="lockAdminMode()">鎖定並隱藏</button>
+            </div>
+            <div class="tools-row">
+              <button type="button" class="btn btn-sm btn-outline" onclick="exportRecordsCSV()">匯出紀錄 CSV</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="copyRecordsTSV()">複製 TSV 貼試算表</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="openImportModal()">匯入 CSV/TSV</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="exportFullBackupJSON()">備份 JSON</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('importJsonInput').click()">還原 JSON 備份</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="exportAuditCSV()">匯出修改歷程 CSV</button>
+              <input id="importJsonInput" type="file" accept=".json" style="display:none;" onchange="importFullBackupJSON(event)">
+            </div>
+            <div class="tools-row" style="padding-top:8px;border-top:1px dashed var(--border);">
+              <button type="button" class="btn btn-sm btn-outline" onclick="switchManageSub('audit')">檢視全域修改歷程</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="loadSampleDemo()">加入中壢示範（2筆）</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="syncFromCloud()">重新同步雲端</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="testCloudConnection()">測試雲端連線</button>
+              <button type="button" class="btn btn-sm btn-outline btn-span-full" onclick="openChangePwdModal()">變更管理密碼</button>
+            </div>
+            <div id="adminPingBox" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="manageResultBar" class="manage-result-bar"></div>
+      <div id="manageMobileCards" class="mobile-record-cards"></div>
+
+      <div class="card desktop-table-card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap" style="border:none;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th id="thSortIndex" class="th-sortable" onclick="toggleManageIndexSort()" title="預設自動依日期新→舊、當日時間新→舊排列（管理模式可點擊切換）">紀錄索引 <span id="manageIndexSortInd" class="th-sort-ind">↓</span></th>
+                <th>留駐單位</th>
+                <th>日期 / 星期</th>
+                <th>班別</th>
+                <th>工作項數</th>
+                <th>簽到筆數</th>
+                <th>版本</th>
+                <th>最後異動</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="manageTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtab B: Global Audit Timeline -->
+    <div id="manageSubAudit" style="display:none;">
+      <div class="card">
+        <div class="audit-toolbar-wrap">
+          <div class="audit-filter-grid">
+            <input id="audKeyword" type="text" class="input aud-kw" placeholder="搜尋索引、摘要、人員..." oninput="renderGlobalAudit()">
+            <select id="audAction" class="input aud-select" onchange="renderGlobalAudit()">
+              <option value="">全部操作類型</option>
+              <option value="CREATE">新增</option>
+              <option value="UPDATE">修改</option>
+              <option value="FIX_WEEKDAY">校正星期</option>
+              <option value="RESTORE">還原版本</option>
+              <option value="DELETE">刪除</option>
+              <option value="IMPORT">匯入</option>
+            </select>
+            <select id="audIndex" class="input aud-idx" onchange="renderGlobalAudit()">
+              <option value="">全部紀錄</option>
+            </select>
+          </div>
+          <button class="btn btn-sm btn-outline audit-export-btn admin-only" onclick="exportAuditCSV()">匯出修改歷程 CSV（9 欄）</button>
+        </div>
+      </div>
+      <div id="globalAuditContainer" class="timeline"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Modal: Submit Confirmation -->
+<div id="submitModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:600px;">
+    <div class="modal-head"><h3 id="submitModalTitle">送出成功</h3></div>
+    <div class="modal-body" id="submitModalBody"></div>
+    <div class="modal-foot" id="submitModalFoot"></div>
+  </div>
+</div>
+
+<!-- Modal: Record History -->
+<div id="historyModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="historyModalTitle">修改歷程</h3>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('historyModal')">關閉</button>
+    </div>
+    <div class="modal-body" id="historyModalBody"></div>
+    <div class="modal-foot"><button class="btn btn-outline" onclick="closeModal('historyModal')">關閉</button></div>
+  </div>
+</div>
+
+<!-- Modal: Import CSV/TSV -->
+<div id="importModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:680px;">
+    <div class="modal-head">
+      <h3>匯入 CSV / TSV 紀錄</h3>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('importModal')">關閉</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-top:0;font-size:13px;color:var(--muted);">支援直接從 Google 試算表「手機填寫與紀錄」（A:BR 共 70 欄）複製貼上 TSV，或貼上含標題列的 CSV 內容。匯入時會依序直接寫入雲端試算表並保留修改歷程。</p>
+      <div class="import-controls-row">
+        <label class="lbl">索引衝突處理：</label>
+        <select id="importMode" class="input" style="width:auto;">
+          <option value="skip">略過已存在的索引</option>
+          <option value="overwrite">覆蓋並新增修改歷程</option>
+        </select>
+        <input type="file" accept=".csv,.tsv,.txt" onchange="loadImportFile(event)">
+      </div>
+      <textarea id="importText" class="input" rows="8" placeholder="在此貼上 CSV 或 TSV 文字..."></textarea>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="closeModal('importModal')">取消</button>
+      <button class="btn btn-primary" onclick="executeImportText()">開始匯入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Optimistic Lock Conflict -->
+<div id="conflictModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:740px;">
+    <div class="modal-head" style="background:var(--amber-bg);">
+      <h3 style="color:#92400e;">偵測到雲端版本衝突（防覆寫保護）</h3>
+      <button class="btn btn-sm btn-outline" onclick="closeModal('conflictModal')">關閉</button>
+    </div>
+    <div class="modal-body" id="conflictModalBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="resolveConflict('loadServer')">載入雲端最新（放棄此次送出）</button>
+      <button class="btn btn-amber" onclick="resolveConflict('keepLocal')">保留我的編輯內容</button>
+      <button class="btn btn-danger" onclick="resolveConflict('forceOverwrite')">強制覆寫雲端</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Delete Confirmation -->
+<div id="deleteConfirmModal" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="delConfirmTitle">
+  <div class="modal-box del-confirm-box">
+    <div class="modal-head del-confirm-head"><h3 id="delConfirmTitle">刪除確認</h3></div>
+    <div class="modal-body del-confirm-body">
+      <div class="del-confirm-icon">!</div>
+      <div id="delConfirmTarget" class="del-confirm-target"></div>
+      <p class="del-confirm-msg">刪除後 無法復原 請再確認一下喔！</p>
+    </div>
+    <div class="modal-foot del-confirm-foot">
+      <button type="button" id="btnDelCancel" class="btn btn-outline" onclick="closeDeleteConfirmModal()">取消</button>
+      <button type="button" id="btnDelConfirm" class="btn btn-danger-solid" onclick="confirmExecuteDelete()">確定刪除</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Locked/Expired Notice -->
+<div id="lockedNoticeModal" class="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="lockedNoticeTitle">
+  <div class="modal-box locked-notice-box">
+    <div class="modal-head locked-notice-head"><h3 id="lockedNoticeTitle">提示</h3></div>
+    <div class="modal-body locked-notice-body">
+      <div class="locked-notice-icon">!</div>
+      <div id="lockedNoticeTarget" class="locked-notice-target" style="display:none;"></div>
+      <p id="lockedNoticeMsg" class="locked-notice-msg">已超過時間無法刪除 請通知主管協助</p>
+    </div>
+    <div class="modal-foot locked-notice-foot">
+      <button type="button" class="btn btn-primary" onclick="closeModal('lockedNoticeModal')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Admin Password Unlock -->
+<div id="adminAuthModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:380px;">
+    <div class="modal-head">
+      <h3>管理驗證</h3>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('adminAuthModal')">關閉</button>
+    </div>
+    <div class="modal-body">
+      <label class="lbl" for="adminPwdInput">請輸入管理密碼（由雲端後端驗證）以展開統計數據、修改歷程、進階設定與資料工具：</label>
+      <input id="adminPwdInput" type="password" autocomplete="current-password" class="input" style="margin-top:6px;letter-spacing:3px;font-size:16px;" placeholder="輸入密碼" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAdminPassword();}">
+      <div id="adminPwdErr" class="admin-pwd-err">密碼錯誤，請重新輸入。</div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-outline" onclick="closeModal('adminAuthModal')">取消</button>
+      <button type="button" id="btnAdminVerifySubmit" class="btn btn-primary" onclick="submitAdminPassword()">確認解鎖</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Change Admin Password -->
+<div id="changePwdModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:400px;">
+    <div class="modal-head">
+      <h3>變更管理密碼</h3>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('changePwdModal')">關閉</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <p style="margin:0;font-size:12.5px;color:var(--muted);">新密碼將直接儲存於 Google Apps Script 指令碼屬性（ScriptProperties：<code>ADMIN_PASSWORD</code>）。</p>
+      <div class="form-group">
+        <label class="lbl" for="chgPwdCur">目前管理密碼 *</label>
+        <input id="chgPwdCur" type="password" autocomplete="current-password" class="input" placeholder="輸入目前密碼">
+      </div>
+      <div class="form-group">
+        <label class="lbl" for="chgPwdNew">新管理密碼 *（4～64 字元）</label>
+        <input id="chgPwdNew" type="password" autocomplete="new-password" class="input" placeholder="輸入新密碼">
+      </div>
+      <div class="form-group">
+        <label class="lbl" for="chgPwdConfirm">確認新管理密碼 *</label>
+        <input id="chgPwdConfirm" type="password" autocomplete="new-password" class="input" placeholder="再次輸入新密碼" onkeydown="if(event.key==='Enter'){event.preventDefault();submitChangeAdminPassword();}">
+      </div>
+      <div id="chgPwdErr" class="admin-pwd-err"></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-outline" onclick="closeModal('changePwdModal')">取消</button>
+      <button type="button" id="btnChgPwdSubmit" class="btn btn-primary" onclick="submitChangeAdminPassword()">確認變更</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Batch Cloud Sync Progress -->
+<div id="batchProgressModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-head"><h3 id="batchProgressTitle">批次寫入雲端中...</h3></div>
+    <div class="modal-body" id="batchProgressBody" style="text-align:center;padding:22px 16px;"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+<script>
+// === SPA iframe postMessage 橋接層（僅在嵌入站點 SPA 時啟用，不影響原版排版與功能） ===
+(function() {
+  if (window.parent === window) return;
+  if (typeof window.google !== 'undefined' && window.google && window.google.script && window.google.script.run) return;
+  var seq = 0;
+  var pending = {};
+  function makeRunner(st) {
+    var cur = {
+      ok: st && st.ok || null,
+      fail: st && st.fail || null,
+      userObj: st ? st.userObj : undefined
+    };
+    return new Proxy({}, {
+      get: function(_, prop) {
+        if (prop === 'withSuccessHandler') return function(fn) { return makeRunner({ ok: fn, fail: cur.fail, userObj: cur.userObj }); };
+        if (prop === 'withFailureHandler') return function(fn) { return makeRunner({ ok: cur.ok, fail: fn, userObj: cur.userObj }); };
+        if (prop === 'withUserObject') return function(obj) { return makeRunner({ ok: cur.ok, fail: cur.fail, userObj: obj }); };
+        if (typeof prop !== 'string') return undefined;
+        return function() {
+          var id = 'drpc_' + (++seq) + '_' + Date.now();
+          var args = Array.prototype.slice.call(arguments).map(function(a) { return a === undefined ? null : a; });
+          pending[id] = cur;
+          window.parent.postMessage({ __dutyRpc: true, id: id, method: prop, args: args }, '*');
+        };
+      }
+    });
+  }
+  window.google = { script: { run: makeRunner(null) } };
+  window.addEventListener('message', function(e) {
+    if (e.source !== window.parent) return;
+    var msg = e.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.__dutyRpcRes && pending[msg.id]) {
+      var h = pending[msg.id];
+      delete pending[msg.id];
+      if (msg.ok) {
+        if (typeof h.ok === 'function') h.ok(msg.data, h.userObj);
+      } else {
+        if (typeof h.fail === 'function') h.fail(msg.error || { message: '連線失敗' }, h.userObj);
+      }
+    } else if (msg.__dutyCmd === 'lockAdmin') {
+      if (typeof window.lockAdminMode === 'function') window.lockAdminMode(true);
+    }
+  });
+})();
+</script>
+<script>
+// ============ EMBEDDED SCHEMA & INITIAL DATA ============
+const HEADERS = ["紀錄索引", "留駐單位", "起始日期", "起始時", "結束日期", "結束時", "星期", "天氣", "項次1時間", "項次1紀要", "項次2時間", "項次2紀要", "項次3時間", "項次3紀要", "項次4時間", "項次4紀要", "項次5時間", "項次5紀要", "項次6時間", "項次6紀要", "項次7時間", "項次7紀要", "項次8時間", "項次8紀要", "項次9時間", "項次9紀要", "項次10時間", "項次10紀要", "項次11時間", "項次11紀要", "項次12時間", "項次12紀要", "項次13時間", "項次13紀要", "項次14時間", "項次14紀要", "項次15時間", "項次15紀要", "警棍", "S腰帶", "指揮棒", "交通指揮服", "手電筒", "手機", "電擊棒", "交待或建議事項", "簽到1姓名", "簽到1時間", "簽退1姓名", "簽退1時間", "簽到2姓名", "簽到2時間", "簽退2姓名", "簽退2時間", "簽到3姓名", "簽到3時間", "簽退3姓名", "簽退3時間", "簽到4姓名", "簽到4時間", "簽退4姓名", "簽退4時間", "簽到5姓名", "簽到5時間", "簽退5姓名", "簽退5時間", "核閱", "組長", "填表人", "班別"];
+const REV_HEADERS = ["歷程編號", "紀錄索引", "版本", "操作類型", "操作時間", "操作人員", "變更摘要", "欄位差異（修改前／後）", "完整快照"];
+
+const BASE_UNITS = ['平鎮文化', '中壢文化'];
+const EQUIP_FIELDS = ['警棍', 'S腰帶', '指揮棒', '交通指揮服', '手電筒', '手機', '電擊棒'];
+const EQUIP_LABELS = ['警棍（支）', 'S腰帶（條）', '指揮棒（支）', '交通指揮服（套）', '手電筒（支）', '手機（支）', '電擊棒（支）'];
+const WEEKDAY_MAP = ['日', '一', '二', '三', '四', '五', '六'];
+const ACTION_LABEL = {
+  CREATE: '新增',
+  UPDATE: '修改',
+  FIX_WEEKDAY: '校正星期',
+  RESTORE: '還原版本',
+  DELETE: '刪除',
+  IMPORT: '匯入'
+};
+
+const IS_GAS = (typeof google !== 'undefined' && google && google.script && google.script.run);
+
+let state = {
+  records: [],
+  deletedAudit: [],
+  editingIndex: null,
+  editingVersion: null,
+  workVisibleCount: 1,
+  signVisibleCount: 1,
+  pendingConflict: null,
+  cloudReady: false,
+  submitInFlight: false,
+  submitTimer: null,
+  submitTimeout: null,
+  pendingReqId: null,
+  pendingReqPayloadHash: null,
+  adminUnlocked: false,
+  adminToken: null,
+  adminVerifying: false,
+  allRevisionsCache: [],
+  batchRunning: false,
+  equipExpanded: false,
+  serverToday: '',
+  publicVisibleMaxDays: 2,
+  publicModifyMaxDays: 1,
+  editMaxDays: 1,
+  deleteMaxDays: 1,
+  pendingDeleteIndex: null,
+  deleteInFlight: false,
+  manageSortMode: 'auto',
+  expandedWorkCards: {}
+};
+
+// ============ UTILITIES ============
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function nowStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function todayDateStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function genId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random()*9000+1000)}`;
+}
+function showToast(msg, type='ok') {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2800);
+}
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function emptyData() {
+  const obj = {};
+  HEADERS.forEach(h => obj[h] = '');
+  return obj;
+}
+
+function getAllUnits() {
+  const set = new Set(BASE_UNITS);
+  state.records.forEach(r => {
+    const u = (r.data['留駐單位'] || '').trim();
+    if (u) set.add(u);
+  });
+  return Array.from(set);
+}
+
+function formatDateROC(dateStr) {
+  const s = String(dateStr || '').trim();
+  const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!m) return { y: '   ', m: '  ', d: '  ', ok: false };
+  return { y: String(Number(m[1]) - 1911), m: String(Number(m[2])).padStart(2, '0'), d: String(Number(m[3])).padStart(2, '0'), ok: true };
+}
+
+function calcWeekday(dateStr) {
+  const s = String(dateStr || '').trim();
+  const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (isNaN(d.getTime())) return '';
+  return WEEKDAY_MAP[d.getDay()];
+}
+
+function getRefTodayStr() {
+  return state.serverToday || todayDateStr();
+}
+
+function getRecordAgeDays(dateStr) {
+  const s = String(dateStr || '').trim();
+  const t = getRefTodayStr();
+  const ms = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  const mt = t.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!ms || !mt) return null;
+  const recMs = Date.UTC(Number(ms[1]), Number(ms[2]) - 1, Number(ms[3]));
+  const todayMs = Date.UTC(Number(mt[1]), Number(mt[2]) - 1, Number(mt[3]));
+  return Math.floor((todayMs - recMs) / 86400000);
+}
+
+function isRecordVisibleToPublic(data) {
+  const diff = getRecordAgeDays(data && data['起始日期']);
+  if (diff === null) return true;
+  const maxVis = (typeof state.publicVisibleMaxDays === 'number' && !isNaN(state.publicVisibleMaxDays)) ? state.publicVisibleMaxDays : 2;
+  return diff <= maxVis;
+}
+
+function isRecordModifiableByPublic(data) {
+  const diff = getRecordAgeDays(data && data['起始日期']);
+  if (diff === null) return true;
+  const maxMod = (typeof state.publicModifyMaxDays === 'number' && !isNaN(state.publicModifyMaxDays)) ? state.publicModifyMaxDays : 1;
+  return diff <= maxMod;
+}
+
+function canViewInManage(data) {
+  return !!state.adminUnlocked || isRecordVisibleToPublic(data);
+}
+
+function canEditRecord(data) {
+  return !!state.adminUnlocked || isRecordModifiableByPublic(data);
+}
+
+function canDeleteRecord(data) {
+  return !!state.adminUnlocked || isRecordModifiableByPublic(data);
+}
+
+function canManageRecord(data) {
+  return canEditRecord(data);
+}
+
+function getVisibleManageRecordsCount() {
+  return state.records.filter(r => canViewInManage(r.data)).length;
+}
+
+function updateManageCountBadges() {
+  const visible = getVisibleManageRecordsCount();
+  const navCnt = document.getElementById('tabRecCount');
+  if (navCnt) navCnt.textContent = visible;
+}
+
+function setAdminToggleButton(unlocked) {
+  const lbl = document.getElementById('adminBtnLabel');
+  const icon = document.getElementById('adminBtnIcon');
+  if (lbl) lbl.textContent = unlocked ? '鎖定管理' : '管理';
+  else {
+    const btn = document.getElementById('btnAdminToggle');
+    if (btn) btn.textContent = unlocked ? '鎖定管理' : '管理';
+  }
+  if (icon) {
+    icon.innerHTML = unlocked
+      ? '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>'
+      : '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
+  }
+}
+
+function displayRecordIndex(idx) {
+  return String(idx == null ? '' : idx).replace(/\s*\(#\d+\)\s*$/, '').trim();
+}
+
+function _singleTimeTo24(token) {
+  const raw = String(token == null ? '' : token).trim();
+  if (!raw) return null;
+  if (/^0?\.\d+$/.test(raw)) {
+    const f = parseFloat(raw);
+    if (f >= 0 && f < 1) {
+      const totalMin = Math.round(f * 24 * 60) % (24 * 60);
+      return {
+        text: `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`,
+        wasDecimal: true
+      };
+    }
+  }
+  let m = raw.match(/^(凌晨|上午|早上|中午|下午|晚上|晚間)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) {
+    let hh = Number(m[2]), mm = Number(m[3]);
+    if (mm >= 0 && mm <= 59 && hh >= 0 && hh <= 23) {
+      const mer = m[1];
+      if ((mer === '凌晨' || mer === '上午' || mer === '早上') && hh === 12) hh = 0;
+      else if ((mer === '下午' || mer === '晚上' || mer === '晚間' || mer === '中午') && hh >= 1 && hh < 12) hh += 12;
+      return { text: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, wasDecimal: false };
+    }
+  }
+  m = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm|a\.m\.|p\.m\.)$/);
+  if (m) {
+    let hh = Number(m[1]), mm = Number(m[2]);
+    const isPM = /^p/i.test(m[4]);
+    if (hh >= 1 && hh <= 12 && mm >= 0 && mm <= 59) {
+      if (isPM && hh < 12) hh += 12;
+      if (!isPM && hh === 12) hh = 0;
+      return { text: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, wasDecimal: false };
+    }
+  }
+  m = raw.match(/^(AM|PM|am|pm)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) {
+    let hh = Number(m[2]), mm = Number(m[3]);
+    const isPM = /^p/i.test(m[1]);
+    if (hh >= 1 && hh <= 12 && mm >= 0 && mm <= 59) {
+      if (isPM && hh < 12) hh += 12;
+      if (!isPM && hh === 12) hh = 0;
+      return { text: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, wasDecimal: false };
+    }
+  }
+  m = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) {
+    const hh = Number(m[1]), mm = Number(m[2]);
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return { text: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`, wasDecimal: false };
+    }
+  }
+  m = raw.match(/^(\d{2})(\d{2})$/);
+  if (m) {
+    const hh = Number(m[1]), mm = Number(m[2]);
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      return { text: `${m[1]}:${m[2]}`, wasDecimal: false };
+    }
+  }
+  return null;
+}
+
+function formatTime24(val) {
+  const s = String(val == null ? '' : val).trim();
+  if (!s) return { text: '', wasDecimal: false };
+  const single = _singleTimeTo24(s);
+  if (single) return single;
+  const rangeParts = s.split(/\s*([-~～–—至到])\s*/);
+  if (rangeParts.length === 3) {
+    const p1 = _singleTimeTo24(rangeParts[0]);
+    const p2 = _singleTimeTo24(rangeParts[2]);
+    if (p1 || p2) {
+      return {
+        text: `${p1 ? p1.text : rangeParts[0]}${rangeParts[1]}${p2 ? p2.text : rangeParts[2]}`,
+        wasDecimal: !!(p1 && p1.wasDecimal) || !!(p2 && p2.wasDecimal)
+      };
+    }
+  }
+  return { text: s, wasDecimal: false };
+}
+
+function formatDateTime24(val) {
+  const s = String(val == null ? '' : val).trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4}[-/]\d{1,2}[-/]\d{1,2})\s+(凌晨|上午|早上|中午|下午|晚上|晚間)\s*(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) {
+    let hh = Number(m[3]), mm = Number(m[4]), ss = m[5] || '00';
+    const mer = m[2];
+    if ((mer === '凌晨' || mer === '上午' || mer === '早上') && hh === 12) hh = 0;
+    else if ((mer === '下午' || mer === '晚上' || mer === '晚間' || mer === '中午') && hh >= 1 && hh < 12) hh += 12;
+    return `${m[1]} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${ss}`;
+  }
+  m = s.match(/^(\d{4}[-/]\d{1,2}[-/]\d{1,2})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)$/);
+  if (m) {
+    let hh = Number(m[2]), mm = Number(m[3]), ss = m[4] || '00';
+    const isPM = /^p/i.test(m[5]);
+    if (isPM && hh < 12) hh += 12;
+    if (!isPM && hh === 12) hh = 0;
+    return `${m[1]} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${ss}`;
+  }
+  return s;
+}
+
+function normalizeTimeField24(el) {
+  if (!el) return;
+  const res = formatTime24(el.value);
+  el.value = res.text;
+}
+
+function initTime24Select(baseId) {
+  const hhEl = document.getElementById(baseId + '_hh');
+  const mmEl = document.getElementById(baseId + '_mm');
+  if (!hhEl || !mmEl) return;
+  let hhOpts = '<option value="">時</option>';
+  for (let h = 0; h < 24; h++) {
+    const v = String(h).padStart(2, '0');
+    hhOpts += `<option value="${v}">${v}</option>`;
+  }
+  let mmOpts = '<option value="">分</option>';
+  for (let m = 0; m < 60; m++) {
+    const v = String(m).padStart(2, '0');
+    mmOpts += `<option value="${v}">${v}</option>`;
+  }
+  hhEl.innerHTML = hhOpts;
+  mmEl.innerHTML = mmOpts;
+}
+
+function syncTime24Hidden(baseId) {
+  const hhEl = document.getElementById(baseId + '_hh');
+  const mmEl = document.getElementById(baseId + '_mm');
+  const hiddenEl = document.getElementById(baseId);
+  if (!hhEl || !mmEl || !hiddenEl) return;
+  if (hhEl.value && !mmEl.value) mmEl.value = '00';
+  if (!hhEl.value && mmEl.value) mmEl.value = '';
+  hiddenEl.value = (hhEl.value && mmEl.value) ? `${hhEl.value}:${mmEl.value}` : '';
+  if (hiddenEl.value) {
+    clearFieldInvalid(baseId + '_hh');
+    clearFieldInvalid(baseId + '_mm');
+  }
+}
+
+function setTime24Field(baseId, rawVal) {
+  const hiddenEl = document.getElementById(baseId);
+  const hhEl = document.getElementById(baseId + '_hh');
+  const mmEl = document.getElementById(baseId + '_mm');
+  const normalized = formatTime24(rawVal).text;
+  if (hhEl && mmEl) {
+    const m = normalized.match(/^(\d{2}):(\d{2})$/);
+    if (m) {
+      hhEl.value = m[1];
+      mmEl.value = m[2];
+      if (hiddenEl) hiddenEl.value = `${m[1]}:${m[2]}`;
+      clearFieldInvalid(baseId + '_hh');
+      clearFieldInvalid(baseId + '_mm');
+    } else {
+      hhEl.value = '';
+      mmEl.value = '';
+      if (hiddenEl) hiddenEl.value = '';
+    }
+  } else if (hiddenEl) {
+    hiddenEl.value = normalized;
+  }
+}
+
+function formatFieldValueForDisplay(fieldName, val) {
+  if (val == null || val === '') return '';
+  if (fieldName === '紀錄索引') return displayRecordIndex(val);
+  if (fieldName === '起始時' || fieldName === '結束時' || /^項次\d+時間$/.test(fieldName) || /^簽(?:到|退)\d+時間$/.test(fieldName)) {
+    return formatTime24(val).text;
+  }
+  return String(val);
+}
+
+function isScientificNotation(val) {
+  return /^\s*[+-]?\d+(?:\.\d+)?[eE][+-]?\d+\s*$/.test(String(val || ''));
+}
+
+function computeDiffs(before, after) {
+  const diffs = [];
+  HEADERS.forEach(h => {
+    const b = String((before && before[h]) || '');
+    const a = String((after && after[h]) || '');
+    if (b !== a) diffs.push({ field: h, label: h, before: b, after: a });
+  });
+  return diffs;
+}
+
+function getAllRevisionsSorted() {
+  const source = (state.adminUnlocked && Array.isArray(state.allRevisionsCache) && state.allRevisionsCache.length)
+    ? state.allRevisionsCache
+    : (() => {
+        const all = [];
+        state.records.forEach(r => (r.revisions || []).forEach(rv => all.push(rv)));
+        (state.deletedAudit || []).forEach(rv => all.push(rv));
+        return all;
+      })();
+  return source.slice().sort((a, b) => {
+    const t = String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+    if (t !== 0) return t;
+    return (b.version || 0) - (a.version || 0);
+  });
+}
+
+function countFilledWork(data) {
+  let c = 0;
+  for (let i = 1; i <= 15; i++) {
+    if ((data[`項次${i}時間`] || '').trim() || (data[`項次${i}紀要`] || '').trim()) c++;
+  }
+  return c;
+}
+function countFilledSign(data) {
+  let c = 0;
+  for (let i = 1; i <= 5; i++) {
+    if ((data[`簽到${i}姓名`]||'').trim() || (data[`簽到${i}時間`]||'').trim() ||
+        (data[`簽退${i}姓名`]||'').trim() || (data[`簽退${i}時間`]||'').trim()) c++;
+  }
+  return c;
+}
+
+function detectIssues(data) {
+  const issues = [];
+  const expectedWd = calcWeekday(data['起始日期']);
+  const actualWd = (data['星期'] || '').trim();
+  if (expectedWd && actualWd && expectedWd !== actualWd) {
+    issues.push({ type: 'weekday', msg: `日期 ${data['起始日期']} 實際為星期「${expectedWd}」，目前紀錄填寫為「${actualWd}」。`, expectedWd, actualWd });
+  }
+  const sciFields = [];
+  HEADERS.forEach(h => { if (isScientificNotation(data[h])) sciFields.push(`${h}=${data[h]}`); });
+  if (sciFields.length) {
+    issues.push({ type: 'sci', msg: `偵測到試算表科學記號欄位（原始數字可能被截斷轉碼）：${sciFields.join('、')}` });
+  }
+  const st = formatTime24(data['起始時']);
+  const et = formatTime24(data['結束時']);
+  if (st.wasDecimal || et.wasDecimal) {
+    issues.push({ type: 'decTime', msg: '已自動將試算表時間小數值換算為 24 小時制顯示。' });
+  }
+  return issues;
+}
+
+// ============ NAVIGATION ============
+const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
+const MOBILE_ALLOWED_TABS = ['form', 'manage'];
+
+function isMobileView() {
+  return !!(window.matchMedia && window.matchMedia(MOBILE_MEDIA_QUERY).matches);
+}
+
+function getActiveTabId() {
+  const active = document.querySelector('.tab-panel.active');
+  return active ? active.id.replace(/^tab-/, '') : 'merge';
+}
+
+function ensureValidTabForViewport(skipScroll = true) {
+  const cur = getActiveTabId();
+  if (cur === 'single' && (!state.adminUnlocked || isMobileView())) {
+    switchTab(isMobileView() ? 'form' : 'merge', skipScroll);
+    return;
+  }
+  if (isMobileView() && !MOBILE_ALLOWED_TABS.includes(cur)) {
+    switchTab('form', skipScroll);
+  }
+}
+
+function switchTab(tabId, skipScroll = false) {
+  if (tabId === 'single' && !state.adminUnlocked) {
+    showToast('單筆套印功能需輸入管理密碼後才能使用', 'warn');
+    tabId = isMobileView() ? 'form' : 'merge';
+  }
+  if (isMobileView() && !MOBILE_ALLOWED_TABS.includes(tabId)) {
+    tabId = 'form';
+  }
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+  if (tabId === 'single') { refreshUnitSelectors(); refreshSingleDropdown(true); renderSingleSheet(); }
+  if (tabId === 'merge') { refreshUnitSelectors(); onMergeFilterChange(true); }
+  if (tabId === 'manage') { refreshUnitSelectors(); renderKPIs(); renderManageTable(); if (state.adminUnlocked) renderGlobalAudit(); }
+  if (!skipScroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function switchManageSub(sub) {
+  if (sub === 'audit' && !state.adminUnlocked) {
+    sub = 'records';
+    showToast('全域修改歷程需輸入管理密碼後才能查看', 'warn');
+  }
+  document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+  document.getElementById('manageSubRecords').style.display = sub === 'records' ? '' : 'none';
+  document.getElementById('manageSubAudit').style.display = sub === 'audit' ? '' : 'none';
+  if (sub === 'audit' && state.adminUnlocked) renderGlobalAudit();
+}
+
+function printSheet(target) {
+  if (!ensureCloudReady()) return;
+  if (target === 'single' && !state.adminUnlocked) {
+    showToast('單筆套印功能需輸入管理密碼後才能使用', 'warn');
+    return;
+  }
+  document.body.classList.remove('print-target-single', 'print-target-merge');
+  document.body.classList.add(target === 'merge' ? 'print-target-merge' : 'print-target-single');
+  setTimeout(() => window.print(), 60);
+}
+
+// ============ UNIT SELECTORS ============
+function refreshUnitSelectors() {
+  const units = getAllUnits();
+  ['singleUnitFilter', 'fltUnit'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = `<option value="">全部單位</option>` + units.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+    if (prev && units.includes(prev)) el.value = prev;
+  });
+  ['f_unit', 'mergeUnit'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = units.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+    if (prev && units.includes(prev)) el.value = prev;
+    else el.value = units[0] || '平鎮文化';
+  });
+  updateManageCountBadges();
+}
+
+// ============ OFFICIAL B2:O30 RENDERER ============
+function formatCellWithSci(val) {
+  const s = String(val == null ? '' : val);
+  if (!s) return '&nbsp;';
+  if (isScientificNotation(s)) return `<span class="sci-flag" title="科學記號警示">${esc(s)}</span>`;
+  return esc(s);
+}
+
+function buildOfficialFormHTML(data, opts = {}) {
+  const d = data || emptyData();
+  const isBlank = !!opts.isBlank;
+  const sRoc = formatDateROC(d['起始日期']);
+  const eRoc = formatDateROC(d['結束日期']);
+  const sTime = formatTime24(d['起始時']).text;
+  const eTime = formatTime24(d['結束時']).text;
+
+  const startLine = isBlank
+    ? '自 &nbsp;&nbsp;&nbsp; 年 &nbsp;&nbsp; 月 &nbsp;&nbsp; 日 &nbsp;&nbsp;:&nbsp;&nbsp; 時起'
+    : `自 ${esc(sRoc.y)} 年 ${esc(sRoc.m)} 月 ${esc(sRoc.d)} 日 ${esc(sTime || '  :  ')} 時起`;
+  const endLine = isBlank
+    ? '至 &nbsp;&nbsp;&nbsp; 年 &nbsp;&nbsp; 月 &nbsp;&nbsp; 日 &nbsp;&nbsp;:&nbsp;&nbsp; 時止'
+    : `至 ${esc(eRoc.y)} 年 ${esc(eRoc.m)} 月 ${esc(eRoc.d)} 日 ${esc(eTime || '  :  ')} 時止`;
+
+  let workRowsHtml = '';
+  for (let i = 1; i <= 15; i++) {
+    const t = formatTime24(d[`項次${i}時間`] || '').text;
+    const desc = d[`項次${i}紀要`] || '';
+    workRowsHtml += `
+      <tr class="work-row">
+        <td class="center" style="font-weight:700;">${i}</td>
+        <td colspan="2" class="center">${isBlank ? '&nbsp;' : formatCellWithSci(t)}</td>
+        <td colspan="10" class="left">${isBlank ? '&nbsp;' : formatCellWithSci(desc)}</td>
+      </tr>`;
+  }
+
+  let equipHeadHtml = EQUIP_LABELS.map(lbl => `<td colspan="2" class="col-hdr">${esc(lbl)}</td>`).join('');
+  let equipValHtml = EQUIP_FIELDS.map(k => `<td colspan="2">${isBlank ? '&nbsp;' : esc(d[k] || '')}</td>`).join('');
+
+  let signRowsHtml = '';
+  for (let i = 1; i <= 5; i++) {
+    const siN = d[`簽到${i}姓名`] || '';
+    const siT = formatTime24(d[`簽到${i}時間`] || '').text;
+    const soN = d[`簽退${i}姓名`] || '';
+    const soT = formatTime24(d[`簽退${i}時間`] || '').text;
+    signRowsHtml += `
+      <tr class="sign-row">
+        ${i === 1 ? `<td colspan="8" rowspan="5" class="handover-cell left" style="text-align:left;">${isBlank ? '&nbsp;' : esc(d['交待或建議事項'] || '')}</td>` : ''}
+        <td colspan="2">${isBlank ? '&nbsp;' : formatCellWithSci(siN)}</td>
+        <td>${isBlank ? '&nbsp;' : formatCellWithSci(siT)}</td>
+        <td colspan="2">${isBlank ? '&nbsp;' : formatCellWithSci(soN)}</td>
+        <td>${isBlank ? '&nbsp;' : formatCellWithSci(soT)}</td>
+      </tr>`;
+  }
+
+  const colgroup = `<colgroup>${Array(14).fill('<col style="width:7.1428%;">').join('')}</colgroup>`;
+
+  return `
+    <div class="a4-paper">
+      <table class="official-form">
+        ${colgroup}
+        <tr><td colspan="14" class="form-title">國昀保全股份有限公司留駐服務日誌</td></tr>
+        <tr>
+          <td rowspan="2" class="meta-lbl">留駐<br>單位</td>
+          <td colspan="3" rowspan="2" class="center" style="font-size:14px;font-weight:700;">${isBlank ? '&nbsp;' : esc(d['留駐單位'] || '')}</td>
+          <td rowspan="2" class="meta-lbl">起訖<br>時間</td>
+          <td colspan="5" class="left" style="padding-left:8px;">${startLine}</td>
+          <td class="meta-lbl">星期</td>
+          <td colspan="3" class="center" style="font-weight:700;">${isBlank ? '&nbsp;' : esc(d['星期'] || '')}</td>
+        </tr>
+        <tr>
+          <td colspan="5" class="left" style="padding-left:8px;">${endLine}</td>
+          <td class="meta-lbl">天氣</td>
+          <td colspan="3" class="center">${isBlank ? '&nbsp;' : esc(d['天氣'] || '')}</td>
+        </tr>
+        <tr>
+          <td rowspan="16" class="vtext">一、今日工作紀要</td>
+          <td class="col-hdr">項次</td>
+          <td colspan="2" class="col-hdr">時間</td>
+          <td colspan="10" class="col-hdr">工作紀要</td>
+        </tr>
+        ${workRowsHtml}
+        <tr>${equipHeadHtml}</tr>
+        <tr class="equip-val">${equipValHtml}</tr>
+        <tr>
+          <td colspan="8" rowspan="2" class="col-hdr" style="font-size:12px;">二、交待或建議事項</td>
+          <td colspan="3" class="col-hdr">簽到紀錄</td>
+          <td colspan="3" class="col-hdr">簽退紀錄</td>
+        </tr>
+        <tr>
+          <td colspan="2" class="col-hdr">姓名</td>
+          <td class="col-hdr">時間</td>
+          <td colspan="2" class="col-hdr">姓名</td>
+          <td class="col-hdr">時間</td>
+        </tr>
+        ${signRowsHtml}
+        <tr>
+          <td rowspan="2" class="vtext" style="letter-spacing:1px;">三、核閱</td>
+          <td colspan="13" class="review-box">${isBlank ? '&nbsp;' : esc(d['核閱'] || '')}</td>
+        </tr>
+        <tr class="sig-footer">
+          <td colspan="7">組長：${isBlank ? '' : esc(d['組長'] || '')}</td>
+          <td colspan="6">填表人：${isBlank ? '' : esc(d['填表人'] || '')}</td>
+        </tr>
+      </table>
+      <div class="form-footnote">
+        <span>${esc(opts.footnoteLeft || '官方列印版面 B2:O30（A4 直式）')}</span>
+        <span>${esc(opts.footnoteRight || '')}</span>
+      </div>
+    </div>
+  `;
+}
+
+// ============ TAB 1: SINGLE ============
+function refreshSingleDropdown(keepCurrent = false) {
+  const unitFlt = document.getElementById('singleUnitFilter').value;
+  const sel = document.getElementById('singleSelect');
+  const prev = sel.value;
+  const filtered = state.records.filter(r => !unitFlt || r.data['留駐單位'] === unitFlt);
+  let opts = `<option value="__BLANK__">（空白手寫表單 — R2 留白）</option>`;
+  filtered.forEach(r => {
+    const idx = r.data['紀錄索引'];
+    const sh = r.data['班別'] ? ` [${r.data['班別']}]` : '';
+    const v = ` (v${r.version || 1})`;
+    opts += `<option value="${esc(idx)}">${esc(displayRecordIndex(idx))}${esc(sh)}${esc(v)}</option>`;
+  });
+  sel.innerHTML = opts;
+  if (keepCurrent && prev && (prev === '__BLANK__' || filtered.some(r => r.data['紀錄索引'] === prev))) {
+    sel.value = prev;
+  } else {
+    const def = filtered.find(r => r.data['紀錄索引'] === '2026-12-23 平鎮文化 (#2)');
+    if (def) sel.value = def.data['紀錄索引'];
+    else if (filtered[0]) sel.value = filtered[0].data['紀錄索引'];
+    else sel.value = '__BLANK__';
+  }
+}
+
+function renderSingleSheet() {
+  const idx = document.getElementById('singleSelect').value;
+  const alertBox = document.getElementById('singleAlerts');
+  const container = document.getElementById('singleSheetContainer');
+  const verBadge = document.getElementById('singleVerBadge');
+
+  if (idx === '__BLANK__') {
+    verBadge.textContent = '空白';
+    alertBox.innerHTML = `<div class="alert alert-info">目前顯示空白手寫表單（對應試算表 R2 保持空白），可直接列印作為紙本使用。</div>`;
+    container.innerHTML = buildOfficialFormHTML(emptyData(), { isBlank: true, footnoteRight: '空白表單模式' });
+    return;
+  }
+
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (!rec) {
+    container.innerHTML = '<div style="text-align:center;color:var(--muted);padding:32px;">找不到指定紀錄</div>';
+    return;
+  }
+  verBadge.textContent = `v${rec.version || 1}`;
+  const issues = detectIssues(rec.data);
+  let alertsHtml = '';
+  issues.forEach(iss => {
+    if (iss.type === 'weekday') {
+      alertsHtml += `<div class="alert alert-warn">
+        <span><strong>星期提醒：</strong>${esc(iss.msg)}</span>
+        <button class="btn btn-sm btn-amber" onclick="fixWeekday('${esc(idx)}','${esc(iss.expectedWd)}')">一鍵校正星期為「${esc(iss.expectedWd)}」</button>
+      </div>`;
+    } else if (iss.type === 'sci') {
+      alertsHtml += `<div class="alert alert-warn"><span><strong>格式警示：</strong>${esc(iss.msg)}</span></div>`;
+    } else {
+      alertsHtml += `<div class="alert alert-info"><span>${esc(iss.msg)}</span></div>`;
+    }
+  });
+  alertBox.innerHTML = alertsHtml;
+
+  container.innerHTML = buildOfficialFormHTML(rec.data, {
+    footnoteRight: `${displayRecordIndex(rec.data['紀錄索引'])} ｜ 版本：v${rec.version || 1} ｜ 最後異動：${formatDateTime24(rec.updatedAt) || '—'}`
+  });
+}
+
+function editCurrentSingle() {
+  if (!state.adminUnlocked) { showToast('單筆套印功能需輸入管理密碼後才能使用', 'warn'); return; }
+  const idx = document.getElementById('singleSelect').value;
+  if (!idx || idx === '__BLANK__') { showToast('請先選擇一筆紀錄', 'warn'); return; }
+  startEditRecord(idx);
+}
+function openSingleHistory() {
+  if (!state.adminUnlocked) { showToast('修改歷程需輸入管理密碼後才能查看', 'warn'); return; }
+  const idx = document.getElementById('singleSelect').value;
+  if (!idx || idx === '__BLANK__') { showToast('空白表單無修改歷程', 'warn'); return; }
+  openHistoryModal(idx);
+}
+
+// ============ TAB 2: MERGE ============
+function sortRecordsByStartTime(list) {
+  return list.slice().sort((a, b) => {
+    const ta = formatTime24(a.data['起始時']).text || '99:99';
+    const tb = formatTime24(b.data['起始時']).text || '99:99';
+    if (ta !== tb) return ta.localeCompare(tb);
+    return String(a.data['紀錄索引'] || '').localeCompare(String(b.data['紀錄索引'] || ''));
+  });
+}
+
+function onMergeFilterChange(keepSelection = false) {
+  const unit = document.getElementById('mergeUnit').value;
+  const date = document.getElementById('mergeDate').value;
+  const mSel = document.getElementById('mergeMorning');
+  const nSel = document.getElementById('mergeNight');
+  const prevM = mSel.value, prevN = nSel.value;
+
+  const matched = sortRecordsByStartTime(
+    state.records.filter(r => r.data['留駐單位'] === unit && r.data['起始日期'] === date)
+  );
+  const mornings = matched.filter(r => r.data['班別'] === '早班');
+  const nights = matched.filter(r => r.data['班別'] === '晚班');
+  const others = matched.filter(r => r.data['班別'] !== '早班' && r.data['班別'] !== '晚班');
+
+  const fmtMergeOptLabel = r => {
+    const base = displayRecordIndex(r.data['紀錄索引']);
+    const sh = r.data['班別'] || '未填';
+    const st = formatTime24(r.data['起始時']).text;
+    const author = (r.data['填表人'] || '').trim();
+    const extra = [sh, st, author].filter(Boolean).join(' · ');
+    return `${base}（${extra}）(v${r.version || 1})`;
+  };
+
+  const buildGroupedOpts = (emptyLbl, primaryGroupLbl, primaryList, secondaryGroupLbl, secondaryList, extraList) => {
+    let out = `<option value="">${emptyLbl}</option>`;
+    if (primaryList.length) {
+      out += `<optgroup label="${primaryGroupLbl}">` +
+        primaryList.map(r => `<option value="${esc(r.data['紀錄索引'])}">${esc(fmtMergeOptLabel(r))}</option>`).join('') +
+        `</optgroup>`;
+    }
+    if (secondaryList.length) {
+      out += `<optgroup label="${secondaryGroupLbl}">` +
+        secondaryList.map(r => `<option value="${esc(r.data['紀錄索引'])}">${esc(fmtMergeOptLabel(r))}</option>`).join('') +
+        `</optgroup>`;
+    }
+    if (extraList.length) {
+      out += `<optgroup label="其他班別">` +
+        extraList.map(r => `<option value="${esc(r.data['紀錄索引'])}">${esc(fmtMergeOptLabel(r))}</option>`).join('') +
+        `</optgroup>`;
+    }
+    return out;
+  };
+
+  mSel.innerHTML = buildGroupedOpts('（無／略過）', '早班紀錄', mornings, '晚班紀錄', nights, others);
+  nSel.innerHTML = buildGroupedOpts('（無／略過）', '晚班紀錄', nights, '早班紀錄（補位合併）', mornings, others);
+
+  const hasIdx = idx => idx && matched.some(r => r.data['紀錄索引'] === idx);
+  if (keepSelection && (hasIdx(prevM) || hasIdx(prevN))) {
+    mSel.value = hasIdx(prevM) ? prevM : '';
+    nSel.value = (hasIdx(prevN) && prevN !== mSel.value) ? prevN : '';
+  } else {
+    let pick1 = null, pick2 = null;
+    if (mornings.length > 0 && nights.length > 0) {
+      pick1 = mornings[0];
+      pick2 = nights.find(r => r.data['紀錄索引'].endsWith('(#3)')) || nights[0];
+    } else if (mornings.length >= 2) {
+      pick1 = mornings[0]; pick2 = mornings[1];
+    } else if (nights.length >= 2) {
+      pick1 = nights[0]; pick2 = nights[1];
+    } else {
+      pick1 = matched[0] || null; pick2 = matched[1] || null;
+    }
+    mSel.value = pick1 ? pick1.data['紀錄索引'] : '';
+    nSel.value = (pick2 && pick2.data['紀錄索引'] !== mSel.value) ? pick2.data['紀錄索引'] : '';
+  }
+
+  renderMergeSheet();
+}
+
+function renderMergeSheet() {
+  const unit = document.getElementById('mergeUnit').value;
+  const date = document.getElementById('mergeDate').value;
+  const mIdx = document.getElementById('mergeMorning').value;
+  const nIdx = document.getElementById('mergeNight').value;
+  const equipMode = document.getElementById('mergeEquipMode').value;
+
+  const allMatched = sortRecordsByStartTime(
+    state.records.filter(r => r.data['留駐單位'] === unit && r.data['起始日期'] === date)
+  );
+  const mCount = allMatched.filter(r => r.data['班別'] === '早班').length;
+  const nCount = allMatched.filter(r => r.data['班別'] === '晚班').length;
+
+  let sources = [];
+  if (!state.adminUnlocked && allMatched.length > 2) {
+    const mArr = allMatched.filter(r => r.data['班別'] === '早班');
+    const nArr = allMatched.filter(r => r.data['班別'] === '晚班');
+    const oArr = allMatched.filter(r => r.data['班別'] !== '早班' && r.data['班別'] !== '晚班');
+    sources = [...mArr, ...nArr, ...oArr];
+  } else {
+    const mRec = mIdx ? state.records.find(r => r.data['紀錄索引'] === mIdx) : null;
+    const nRec = (nIdx && nIdx !== mIdx) ? state.records.find(r => r.data['紀錄索引'] === nIdx) : null;
+    sources = [mRec, nRec].filter(Boolean);
+    if (sources.length === 2 && sources[0].data['班別'] === sources[1].data['班別']) {
+      sources = sortRecordsByStartTime(sources);
+    }
+  }
+
+  const alertBox = document.getElementById('mergeAlerts');
+  const container = document.getElementById('mergeSheetContainer');
+
+  if (!sources.length) {
+    alertBox.innerHTML = `<div class="alert alert-warn">在「${esc(unit)} / ${esc(date)}」找不到紀錄，請切換單位、日期或先前往填寫。</div>`;
+    container.innerHTML = buildOfficialFormHTML(Object.assign(emptyData(), { '留駐單位': unit, '起始日期': date, '結束日期': date, '星期': calcWeekday(date) }), { footnoteRight: '尚無可合併紀錄' });
+    return;
+  }
+
+  const merged = emptyData();
+  const base = sources[0].data;
+  const endSrc = sources[sources.length - 1].data;
+  merged['留駐單位'] = unit;
+  merged['起始日期'] = base['起始日期'] || date;
+  merged['起始時'] = base['起始時'] || '';
+  merged['結束日期'] = endSrc['結束日期'] || date;
+  merged['結束時'] = endSrc['結束時'] || '';
+  merged['星期'] = base['星期'] || calcWeekday(date);
+
+  const uniqueWeathers = [];
+  sources.forEach(src => {
+    const w = String(src.data['天氣'] || '').trim();
+    if (w && !uniqueWeathers.includes(w)) uniqueWeathers.push(w);
+  });
+  merged['天氣'] = uniqueWeathers.join('／');
+
+  const overflowWarnings = [];
+  const items = [];
+  sources.forEach(src => {
+    const d = src.data;
+    for (let i = 1; i <= 15; i++) {
+      if ((d[`項次${i}時間`] || '').trim() || (d[`項次${i}紀要`] || '').trim()) {
+        items.push([formatTime24(d[`項次${i}時間`]).text, d[`項次${i}紀要`] || '']);
+      }
+    }
+  });
+  items.slice(0, 15).forEach((it, idx) => {
+    merged[`項次${idx + 1}時間`] = it[0];
+    merged[`項次${idx + 1}紀要`] = it[1];
+  });
+  if (items.length > 15) {
+    overflowWarnings.push(`合計共 ${items.length} 項工作紀要，超過 A4 表格 15 項上限（已截斷後 ${items.length - 15} 項）`);
+  }
+
+  EQUIP_FIELDS.forEach(k => {
+    const vals = sources.map(src => String(src.data[k] || '').trim());
+    const nonEmpty = vals.filter(v => v !== '');
+    if (equipMode === 'morning') {
+      merged[k] = nonEmpty[0] || '';
+    } else if (equipMode === 'max') {
+      const nums = nonEmpty.map(v => parseFloat(v)).filter(n => !isNaN(n));
+      merged[k] = nums.length ? String(Math.max(...nums)) : (nonEmpty[0] || '');
+    } else {
+      const nums = nonEmpty.map(v => parseFloat(v)).filter(n => !isNaN(n));
+      merged[k] = nums.length ? String(nums.reduce((a, b) => a + b, 0)) : '';
+    }
+  });
+
+  const shiftCountsInSources = {};
+  sources.forEach(src => {
+    const sh = (src.data['班別'] || '未填').trim();
+    shiftCountsInSources[sh] = (shiftCountsInSources[sh] || 0) + 1;
+  });
+  const notes = [];
+  sources.forEach(src => {
+    const txt = String(src.data['交待或建議事項'] || '').trim();
+    if (!txt) return;
+    const sh = (src.data['班別'] || '未填').trim();
+    const st = formatTime24(src.data['起始時']).text;
+    const tag = (shiftCountsInSources[sh] > 1 && st) ? `${sh} ${st}` : sh;
+    notes.push(`[${tag}] ${txt}`);
+  });
+  merged['交待或建議事項'] = notes.join('\n');
+
+  const signs = [];
+  sources.forEach(src => {
+    const d = src.data;
+    for (let i = 1; i <= 5; i++) {
+      const row = [d[`簽到${i}姓名`], d[`簽到${i}時間`], d[`簽退${i}姓名`], d[`簽退${i}時間`]];
+      if (row.some(x => String(x || '').trim())) signs.push(row);
+    }
+  });
+  signs.slice(0, 5).forEach((s, idx) => {
+    merged[`簽到${idx + 1}姓名`] = s[0] || '';
+    merged[`簽到${idx + 1}時間`] = s[1] || '';
+    merged[`簽退${idx + 1}姓名`] = s[2] || '';
+    merged[`簽退${idx + 1}時間`] = s[3] || '';
+  });
+  if (signs.length > 5) {
+    overflowWarnings.push(`簽到退合計 ${signs.length} 列，表格最多容納 5 列（已顯示前 5 列）`);
+  }
+
+  merged['核閱'] = sources.map(s => String(s.data['核閱'] || '').trim()).filter(Boolean).join('\n');
+  merged['組長'] = Array.from(new Set(sources.map(s => String(s.data['組長'] || '').trim()).filter(Boolean))).join(' / ');
+  merged['填表人'] = Array.from(new Set(sources.map(s => String(s.data['填表人'] || '').trim()).filter(Boolean))).join(' / ');
+
+  let warnHtml = '';
+  const sameShiftMerged = (sources.length >= 2 && new Set(sources.map(s => s.data['班別'] || '')).size === 1);
+  if (sameShiftMerged) {
+    const shName = sources[0].data['班別'] || '未填';
+    warnHtml += `<div class="alert alert-info">偵測到此日期有 ${sources.length} 筆「${esc(shName)}」紀錄${(mCount === 0 || nCount === 0) ? '（無另一班別）' : ''}，系統已自動依時間將 ${sources.length} 筆資料完整合併（包含工作紀要與交待或建議事項）。若其中一筆應為其他班別，可於「記錄修改」更正。</div>`;
+  } else if (allMatched.length > sources.length) {
+    warnHtml += state.adminUnlocked
+      ? `<div class="alert alert-info">此日期共有 ${allMatched.length} 筆紀錄（早班 ${mCount} 筆／晚班 ${nCount} 筆），目前選取合併 ${sources.length} 筆；可於下方下拉選單切換指定紀錄。</div>`
+      : `<div class="alert alert-info">此日期共有 ${allMatched.length} 筆紀錄（早班 ${mCount} 筆／晚班 ${nCount} 筆），目前顯示 ${sources.length} 筆合併結果。</div>`;
+  } else if (!state.adminUnlocked && allMatched.length > 2) {
+    warnHtml += `<div class="alert alert-info">偵測到此日期共有 ${allMatched.length} 筆紀錄，系統已自動依序全部合併。</div>`;
+  }
+  overflowWarnings.forEach(w => {
+    warnHtml += `<div class="alert alert-warn"><strong>溢位提醒：</strong>${esc(w)}</div>`;
+  });
+  const baseIssues = detectIssues(merged);
+  baseIssues.filter(i => i.type === 'weekday' || i.type === 'sci').forEach(i => {
+    warnHtml += `<div class="alert alert-warn"><span>${esc(i.msg)}</span></div>`;
+  });
+  alertBox.innerHTML = warnHtml;
+
+  const srcSummary = sources.map(s => {
+    const sh = s.data['班別'] || '未填';
+    const st = formatTime24(s.data['起始時']).text;
+    return [sh, st].filter(Boolean).join(' ');
+  }).join(' ＋ ');
+  container.innerHTML = buildOfficialFormHTML(merged, {
+    footnoteLeft: '合併套印（緊湊模式：依序串接 1–15）｜ B2:O30（A4 直式）',
+    footnoteRight: `已合併 ${sources.length} 筆：${srcSummary}`
+  });
+}
+
+// ============ TAB 3: MOBILE FORM ============
+function initFormWidgets() {
+  const wWrap = document.getElementById('workRowsContainer');
+  let wHtml = '';
+  for (let i = 1; i <= 15; i++) {
+    wHtml += `
+      <div class="dyn-row" id="workRow_${i}" style="${i > 1 ? 'display:none;' : ''}">
+        <div class="dyn-row-head">
+          <span class="dyn-num">項次 ${i}</span>
+          ${i > 1 ? `<button type="button" class="btn btn-sm btn-danger" onclick="removeWorkRow(${i})">移除並收合</button>` : '<span style="font-size:11.5px;color:var(--muted);">預設顯示第 1 項</span>'}
+        </div>
+        <div class="dyn-grid-work">
+          <div class="form-group">
+            <label class="lbl" for="f_wt_${i}">時間</label>
+            <div class="time-input-wrap">
+              <input id="f_wt_${i}" type="text" class="input" placeholder="08:30 或 08:30-09:00（24小時制）" oninput="updateSectionBadges();clearWorkRowInvalid(${i})" onblur="normalizeTimeField24(this);clearWorkRowInvalid(${i})">
+              <button type="button" class="btn btn-sm btn-outline" onclick="setNowTime('f_wt_${i}')">現在</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="lbl" for="f_wd_${i}">工作紀要</label>
+            <textarea id="f_wd_${i}" class="input" style="min-height:46px;" rows="2" placeholder="輸入巡查、勤務、交接或異常處理內容..." oninput="updateSectionBadges();clearWorkRowInvalid(${i})"></textarea>
+          </div>
+        </div>
+      </div>`;
+  }
+  wWrap.innerHTML = wHtml;
+
+  const eWrap = document.getElementById('equipSteppers');
+  eWrap.innerHTML = EQUIP_FIELDS.map((k, idx) => `
+    <div class="stepper-card">
+      <div class="s-name">${esc(EQUIP_LABELS[idx])}</div>
+      <div class="stepper-ctrl">
+        <button type="button" onclick="stepEquip('${k}', -1)">−</button>
+        <input id="f_eq_${k}" type="number" min="0" class="input" placeholder="0" oninput="updateSectionBadges()">
+        <button type="button" onclick="stepEquip('${k}', 1)">＋</button>
+      </div>
+    </div>
+  `).join('');
+
+  const sWrap = document.getElementById('signRowsContainer');
+  let sHtml = '';
+  for (let i = 1; i <= 5; i++) {
+    sHtml += `
+      <div class="dyn-row" id="signRow_${i}" style="${i > 1 ? 'display:none;' : ''}">
+        <div class="dyn-row-head">
+          <span class="dyn-num">簽到／簽退 第 ${i} 列</span>
+          ${i > 1 ? `<button type="button" class="btn btn-sm btn-danger" onclick="removeSignRow(${i})">移除並收合</button>` : '<span style="font-size:11.5px;color:var(--muted);">預設顯示第 1 列</span>'}
+        </div>
+        <div class="dyn-grid-sign">
+          <div class="form-group">
+            <label class="lbl" for="f_siN_${i}">簽到姓名</label>
+            <input id="f_siN_${i}" type="text" class="input" placeholder="姓名" oninput="updateSectionBadges()">
+          </div>
+          <div class="form-group">
+            <label class="lbl" for="f_siT_${i}">簽到時間</label>
+            <div class="time-input-wrap">
+              <input id="f_siT_${i}" type="text" class="input" placeholder="08:00" oninput="updateSectionBadges()" onblur="normalizeTimeField24(this)">
+              <button type="button" class="btn btn-sm btn-outline" onclick="setNowTime('f_siT_${i}')">今</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="lbl" for="f_soN_${i}">簽退姓名</label>
+            <input id="f_soN_${i}" type="text" class="input" placeholder="姓名" oninput="updateSectionBadges()">
+          </div>
+          <div class="form-group">
+            <label class="lbl" for="f_soT_${i}">簽退時間</label>
+            <div class="time-input-wrap">
+              <input id="f_soT_${i}" type="text" class="input" placeholder="18:00" oninput="updateSectionBadges()" onblur="normalizeTimeField24(this)">
+              <button type="button" class="btn btn-sm btn-outline" onclick="setNowTime('f_soT_${i}')">今</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+  sWrap.innerHTML = sHtml;
+
+  initTime24Select('f_startTime');
+  initTime24Select('f_endTime');
+
+  const td = todayDateStr();
+  document.getElementById('f_startDate').value = td;
+  document.getElementById('f_endDate').value = td;
+  document.getElementById('f_weekday').value = calcWeekday(td) || '三';
+  updateWorkVisibility(1);
+  updateSignVisibility(1);
+  setEquipExpanded(false);
+}
+
+function updateWorkVisibility(n) {
+  state.workVisibleCount = Math.max(1, Math.min(15, n));
+  for (let i = 1; i <= 15; i++) {
+    document.getElementById(`workRow_${i}`).style.display = i <= state.workVisibleCount ? '' : 'none';
+  }
+  const btn = document.getElementById('btnAddWork');
+  if (state.workVisibleCount >= 15) {
+    btn.disabled = true; btn.textContent = '已達上限（15 / 15 項）';
+  } else {
+    btn.disabled = false; btn.textContent = `＋ 新增工作紀要（第 ${state.workVisibleCount + 1} 項）`;
+  }
+  updateSectionBadges();
+}
+function addWorkRow() {
+  if (state.workVisibleCount < 15) {
+    const next = state.workVisibleCount + 1;
+    updateWorkVisibility(next);
+    document.getElementById(`f_wt_${next}`).focus();
+  }
+}
+function removeWorkRow(idx) {
+  document.getElementById(`f_wt_${idx}`).value = '';
+  document.getElementById(`f_wd_${idx}`).value = '';
+  let last = 1;
+  for (let i = 1; i <= state.workVisibleCount; i++) {
+    if (i === idx) continue;
+    if (document.getElementById(`f_wt_${i}`).value.trim() || document.getElementById(`f_wd_${i}`).value.trim()) last = i;
+  }
+  updateWorkVisibility(Math.max(1, Math.min(state.workVisibleCount - 1, Math.max(last, idx - 1))));
+}
+function collapseTrailingWork() {
+  let last = 1;
+  for (let i = 1; i <= 15; i++) {
+    if (document.getElementById(`f_wt_${i}`).value.trim() || document.getElementById(`f_wd_${i}`).value.trim()) last = i;
+  }
+  updateWorkVisibility(last);
+  showToast(`已收合空白項次，目前顯示 ${last} 項`, 'ok');
+}
+
+function updateSignVisibility(n) {
+  state.signVisibleCount = Math.max(1, Math.min(5, n));
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById(`signRow_${i}`).style.display = i <= state.signVisibleCount ? '' : 'none';
+  }
+  const btn = document.getElementById('btnAddSign');
+  if (state.signVisibleCount >= 5) {
+    btn.disabled = true; btn.textContent = '已達上限（5 / 5 列）';
+  } else {
+    btn.disabled = false; btn.textContent = `＋ 新增簽到／簽退紀錄（第 ${state.signVisibleCount + 1} 列）`;
+  }
+  updateSectionBadges();
+}
+function addSignRow() {
+  if (state.signVisibleCount < 5) {
+    const next = state.signVisibleCount + 1;
+    updateSignVisibility(next);
+    document.getElementById(`f_siN_${next}`).focus();
+  }
+}
+function removeSignRow(idx) {
+  [`f_siN_${idx}`, `f_siT_${idx}`, `f_soN_${idx}`, `f_soT_${idx}`].forEach(id => document.getElementById(id).value = '');
+  let last = 1;
+  for (let i = 1; i <= state.signVisibleCount; i++) {
+    if (i === idx) continue;
+    if ([`f_siN_${i}`, `f_siT_${i}`, `f_soN_${i}`, `f_soT_${i}`].some(id => document.getElementById(id).value.trim())) last = i;
+  }
+  updateSignVisibility(Math.max(1, Math.min(state.signVisibleCount - 1, Math.max(last, idx - 1))));
+}
+function collapseTrailingSign() {
+  let last = 1;
+  for (let i = 1; i <= 5; i++) {
+    if ([`f_siN_${i}`, `f_siT_${i}`, `f_soN_${i}`, `f_soT_${i}`].some(id => document.getElementById(id).value.trim())) last = i;
+  }
+  updateSignVisibility(last);
+  showToast(`已收合空白列，目前顯示 ${last} 列`, 'ok');
+}
+
+function updateSectionBadges() {
+  let wf = 0;
+  for (let i = 1; i <= 15; i++) if (document.getElementById(`f_wt_${i}`).value.trim() || document.getElementById(`f_wd_${i}`).value.trim()) wf++;
+  document.getElementById('workCountBadge').textContent = `已顯示 ${state.workVisibleCount} / 15 項（已填 ${wf}）`;
+
+  let sf = 0;
+  for (let i = 1; i <= 5; i++) if ([`f_siN_${i}`,`f_siT_${i}`,`f_soN_${i}`,`f_soT_${i}`].some(id => document.getElementById(id).value.trim())) sf++;
+  document.getElementById('signCountBadge').textContent = `已顯示 ${state.signVisibleCount} / 5 列（已填 ${sf}）`;
+
+  const eqBadge = document.getElementById('equipCountBadge');
+  if (eqBadge) {
+    let ef = 0;
+    EQUIP_FIELDS.forEach(k => {
+      const el = document.getElementById(`f_eq_${k}`);
+      if (el && el.value.trim() !== '') ef++;
+    });
+    eqBadge.textContent = `已填 ${ef} / ${EQUIP_FIELDS.length} 項`;
+  }
+}
+
+function setEquipExpanded(expanded) {
+  state.equipExpanded = !!expanded;
+  const body = document.getElementById('equipBody');
+  const btn = document.getElementById('btnToggleEquip');
+  if (body) body.classList.toggle('open', state.equipExpanded);
+  if (btn) {
+    btn.setAttribute('aria-expanded', state.equipExpanded ? 'true' : 'false');
+    btn.textContent = state.equipExpanded ? '收合 ▴' : '展開填寫 ▾';
+  }
+}
+
+function toggleEquipSection() { setEquipExpanded(!state.equipExpanded); }
+
+function stepEquip(k, delta) {
+  const el = document.getElementById(`f_eq_${k}`);
+  const cur = el.value === '' ? 0 : parseInt(el.value, 10) || 0;
+  const next = Math.max(0, cur + delta);
+  el.value = next === 0 ? '' : String(next);
+  updateSectionBadges();
+}
+
+function clearFieldInvalid(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('field-invalid');
+}
+
+function clearWorkRowInvalid(i) {
+  const row = document.getElementById(`workRow_${i}`);
+  if (row) row.classList.remove('row-invalid');
+  clearFieldInvalid(`f_wt_${i}`);
+  clearFieldInvalid(`f_wd_${i}`);
+}
+
+function clearAllFormInvalid() {
+  document.querySelectorAll('#tab-form .field-invalid').forEach(el => el.classList.remove('field-invalid'));
+  document.querySelectorAll('#tab-form .row-invalid').forEach(el => el.classList.remove('row-invalid'));
+}
+
+function onWeatherInput() {
+  const w = document.getElementById('f_weather').value.trim();
+  if (w) clearFieldInvalid('f_weather');
+  document.querySelectorAll('#weatherChips .chip').forEach(c => c.classList.toggle('active', c.textContent === w));
+}
+
+function setNowTime(id) {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  setTime24Field(id, `${hh}:${mm}`);
+  updateSectionBadges();
+}
+
+function pickWeather(w) {
+  document.getElementById('f_weather').value = w;
+  if (String(w || '').trim()) clearFieldInvalid('f_weather');
+  document.querySelectorAll('#weatherChips .chip').forEach(c => c.classList.toggle('active', c.textContent === w));
+}
+
+function autoSyncWeekdayAndEnd() {
+  const sd = document.getElementById('f_startDate').value;
+  if (!sd) return;
+  clearFieldInvalid('f_startDate');
+  const wd = calcWeekday(sd);
+  if (wd) { document.getElementById('f_weekday').value = wd; clearFieldInvalid('f_weekday'); }
+  if (!document.getElementById('f_endDate').value) {
+    document.getElementById('f_endDate').value = sd;
+    clearFieldInvalid('f_endDate');
+  }
+}
+
+function collectFormData() {
+  const d = emptyData();
+  d['留駐單位'] = document.getElementById('f_unit').value;
+  d['班別'] = document.getElementById('f_shift').value;
+  d['起始日期'] = document.getElementById('f_startDate').value;
+  syncTime24Hidden('f_startTime');
+  syncTime24Hidden('f_endTime');
+  d['起始時'] = formatTime24(document.getElementById('f_startTime').value).text;
+  d['結束日期'] = document.getElementById('f_endDate').value;
+  d['結束時'] = formatTime24(document.getElementById('f_endTime').value).text;
+  d['星期'] = document.getElementById('f_weekday').value;
+  d['天氣'] = document.getElementById('f_weather').value.trim();
+  for (let i = 1; i <= 15; i++) {
+    d[`項次${i}時間`] = formatTime24(document.getElementById(`f_wt_${i}`).value).text;
+    d[`項次${i}紀要`] = document.getElementById(`f_wd_${i}`).value.trim();
+  }
+  EQUIP_FIELDS.forEach(k => d[k] = document.getElementById(`f_eq_${k}`).value.trim());
+  d['交待或建議事項'] = document.getElementById('f_handover').value.trim();
+  for (let i = 1; i <= 5; i++) {
+    d[`簽到${i}姓名`] = document.getElementById(`f_siN_${i}`).value.trim();
+    d[`簽到${i}時間`] = formatTime24(document.getElementById(`f_siT_${i}`).value).text;
+    d[`簽退${i}姓名`] = document.getElementById(`f_soN_${i}`).value.trim();
+    d[`簽退${i}時間`] = formatTime24(document.getElementById(`f_soT_${i}`).value).text;
+  }
+  d['核閱'] = document.getElementById('f_review').value.trim();
+  d['組長'] = document.getElementById('f_leader').value.trim();
+  d['填表人'] = document.getElementById('f_author').value.trim();
+  return d;
+}
+
+function populateForm(data) {
+  refreshUnitSelectors();
+  const unitSel = document.getElementById('f_unit');
+  const u = (data['留駐單位'] || '').trim() || '平鎮文化';
+  if (!Array.from(unitSel.options).some(o => o.value === u)) {
+    const opt = document.createElement('option'); opt.value = u; opt.textContent = u; unitSel.appendChild(opt);
+  }
+  unitSel.value = u;
+  document.getElementById('f_shift').value = data['班別'] || '早班';
+  document.getElementById('f_startDate').value = data['起始日期'] || todayDateStr();
+  setTime24Field('f_startTime', data['起始時']);
+  document.getElementById('f_endDate').value = data['結束日期'] || data['起始日期'] || todayDateStr();
+  setTime24Field('f_endTime', data['結束時']);
+  document.getElementById('f_weekday').value = data['星期'] || calcWeekday(data['起始日期']) || '三';
+  document.getElementById('f_weather').value = data['天氣'] || '';
+  pickWeather(data['天氣'] || '');
+
+  let maxWork = 1;
+  for (let i = 1; i <= 15; i++) {
+    const wt = formatTime24(data[`項次${i}時間`] || '').text;
+    const wd = data[`項次${i}紀要`] || '';
+    document.getElementById(`f_wt_${i}`).value = wt;
+    document.getElementById(`f_wd_${i}`).value = wd;
+    if (wt.trim() || wd.trim()) maxWork = i;
+  }
+  updateWorkVisibility(maxWork);
+
+  EQUIP_FIELDS.forEach(k => document.getElementById(`f_eq_${k}`).value = data[k] || '');
+  document.getElementById('f_handover').value = data['交待或建議事項'] || '';
+
+  let maxSign = 1;
+  for (let i = 1; i <= 5; i++) {
+    const a = data[`簽到${i}姓名`] || '', b = formatTime24(data[`簽到${i}時間`] || '').text, c = data[`簽退${i}姓名`] || '', d = formatTime24(data[`簽退${i}時間`] || '').text;
+    document.getElementById(`f_siN_${i}`).value = a;
+    document.getElementById(`f_siT_${i}`).value = b;
+    document.getElementById(`f_soN_${i}`).value = c;
+    document.getElementById(`f_soT_${i}`).value = d;
+    if (a.trim() || b.trim() || c.trim() || d.trim()) maxSign = i;
+  }
+  updateSignVisibility(maxSign);
+
+  document.getElementById('f_review').value = data['核閱'] || '';
+  document.getElementById('f_leader').value = data['組長'] || '';
+  document.getElementById('f_author').value = data['填表人'] || '';
+  document.getElementById('f_changeNote').value = '';
+  clearAllFormInvalid();
+  updateSectionBadges();
+}
+
+function clearForm() {
+  populateForm(Object.assign(emptyData(), {
+    '留駐單位': '平鎮文化',
+    '班別': '早班',
+    '起始日期': todayDateStr(),
+    '結束日期': todayDateStr(),
+    '星期': calcWeekday(todayDateStr()) || '三'
+  }));
+  updateWorkVisibility(1);
+  updateSignVisibility(1);
+  setEquipExpanded(false);
+  clearFormStatus();
+  clearAllFormInvalid();
+}
+
+function resetFormPrompt() {
+  if (!confirm('確定要清空目前表單欄位嗎？')) return;
+  clearForm();
+  showToast('表單已清空', 'ok');
+}
+
+function toggleWorkNote(idx) {
+  const key = String(idx || '');
+  if (!key) return;
+  state.expandedWorkCards[key] = !state.expandedWorkCards[key];
+  renderManageTable();
+}
+
+function buildWorkSummaryText(data) {
+  const d = data || {};
+  const lines = [];
+  for (let i = 1; i <= 15; i++) {
+    const t = formatTime24(d[`項次${i}時間`] || '').text.trim();
+    const desc = String(d[`項次${i}紀要`] || '').trim();
+    if (t || desc) lines.push(`${i}. ${t ? t + ' ' : ''}${desc}`.trim());
+  }
+  return lines.join('\n');
+}
+
+function updateCancelEditBtn() {
+  const btn = document.getElementById('btnCancelEdit');
+  if (!btn) return;
+  const isEditing = !!state.editingIndex;
+  btn.disabled = !isEditing;
+  btn.classList.toggle('btn-danger', isEditing);
+  btn.classList.toggle('btn-outline', !isEditing);
+}
+
+function startEditRecord(recordIndex) {
+  const rec = state.records.find(r => r.data['紀錄索引'] === recordIndex);
+  if (!rec) return;
+  if (!canManageRecord(rec.data)) {
+    openLockedNoticeModal(recordIndex, '已超過時間無法刪除 請通知主管協助');
+    return;
+  }
+  state.editingIndex = recordIndex;
+  state.editingVersion = rec.version || 1;
+  populateForm(rec.data);
+  document.getElementById('editBanner').style.display = 'flex';
+  document.getElementById('editBannerTitle').textContent = `正在編輯：${displayRecordIndex(recordIndex)}（目前 v${rec.version||1} → 送出將升級為 v${(rec.version||1)+1}）`;
+  document.getElementById('editBannerSub').textContent = `最後更新：${formatDateTime24(rec.updatedAt) || '—'} ／ ${rec.updatedBy || '—'}（已自動展開所有已填項次）`;
+  document.getElementById('btnSubmitForm').textContent = `儲存修改（升級為 v${(rec.version||1)+1}）`;
+  updateCancelEditBtn();
+  setEquipExpanded(false);
+  switchTab('form');
+}
+
+function cancelEditMode() {
+  state.editingIndex = null;
+  state.editingVersion = null;
+  document.getElementById('editBanner').style.display = 'none';
+  document.getElementById('btnSubmitForm').textContent = '確定送出';
+  updateCancelEditBtn();
+  clearForm();
+  showToast('已取消編輯，切換回新增模式', 'ok');
+}
+
+function openEditingHistory() {
+  if (!state.adminUnlocked) { showToast('修改歷程需輸入管理密碼後才能查看', 'warn'); return; }
+  if (state.editingIndex) openHistoryModal(state.editingIndex);
+}
+
+function nextIndexFor(dateStr, unit) {
+  const prefix = `${dateStr} ${unit} (#`;
+  let maxN = 0;
+  state.records.forEach(r => {
+    const idx = String(r.data['紀錄索引'] || '');
+    if (idx.startsWith(prefix)) {
+      const m = idx.match(/\(#(\d+)\)$/);
+      if (m) maxN = Math.max(maxN, Number(m[1]));
+    }
+  });
+  return `${dateStr} ${unit} (#${maxN + 1})`;
+}
+
+// ============ SUBMIT & CRUD ============
+const SUBMIT_TIMEOUT_MS = 25000;
+
+function getDefaultSubmitLabel() {
+  if (state.editingIndex) return `儲存修改（升級為 v${(state.editingVersion || 1) + 1}）`;
+  return '確定送出';
+}
+
+function clearSubmitWatchdog() {
+  if (state.submitTimer) { clearInterval(state.submitTimer); state.submitTimer = null; }
+  if (state.submitTimeout) { clearTimeout(state.submitTimeout); state.submitTimeout = null; }
+}
+
+function resetSubmitBtn(customLabel) {
+  clearSubmitWatchdog();
+  state.submitInFlight = false;
+  const btn = document.getElementById('btnSubmitForm');
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = customLabel || getDefaultSubmitLabel();
+  }
+}
+
+function showFormStatus(type, htmlContent) {
+  const el = document.getElementById('formCloudStatus');
+  if (!el) return;
+  el.style.display = 'block';
+  el.innerHTML = `<div class="alert alert-${type}" style="margin-bottom:0;align-items:flex-start;">
+    <div style="flex:1;line-height:1.55;">${htmlContent}</div>
+    <button type="button" class="btn btn-sm btn-outline" onclick="clearFormStatus()">關閉</button>
+  </div>`;
+}
+
+function clearFormStatus() {
+  const el = document.getElementById('formCloudStatus');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+}
+
+function showGlobalBanner(type, htmlContent) {
+  const el = document.getElementById('globalCloudBanner');
+  if (!el) return;
+  el.style.display = 'block';
+  el.innerHTML = `<div class="alert alert-${type}" style="align-items:flex-start;">
+    <div style="flex:1;line-height:1.55;">${htmlContent}</div>
+    <button type="button" class="btn btn-sm btn-outline" onclick="clearGlobalBanner()">關閉</button>
+  </div>`;
+}
+
+function clearGlobalBanner() {
+  const el = document.getElementById('globalCloudBanner');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+}
+
+function formatGasErrorHint(errMsg) {
+  const msg = String(errMsg || '未知錯誤');
+  let hint = '請確認網路連線正常，並請管理員確認後端已更新部署為「新版本」。';
+  if (/not found|is not a function/i.test(msg)) {
+    hint = '後端缺少對應函式：請管理員更新 程式碼.gs 並「管理部署作業 → 編輯 → 新版本 → 部署」。';
+  } else if (/無法取得試算表|Cannot read properties of null/i.test(msg)) {
+    hint = '請確認 程式碼.gs 最上方的 DUTY_LOG_SHEET_ID 已填入留駐服務日誌new 的試算表 ID。';
+  } else if (/permission|authorization|授權|存取/i.test(msg)) {
+    hint = '授權或帳號衝突：請於無痕視窗登入單一 Google 帳號後重新開啟。';
+  } else if (/找不到工作表/i.test(msg)) {
+    hint = '請確認試算表分頁名稱是否完全一致：「手機填寫與紀錄」與「修改歷程」。';
+  }
+  return `<strong>雲端連線／寫入失敗：</strong>${esc(msg)}<div style="font-size:12px;margin-top:4px;">${esc(hint)}</div>` +
+    (IS_GAS ? `<div style="margin-top:6px;"><button type="button" class="btn btn-sm btn-outline" onclick="testCloudConnection()">診斷連線</button></div>` : '');
+}
+
+function getIdempotentReqId(data) {
+  const key = JSON.stringify({ edit: state.editingIndex || '', ver: state.editingVersion || 0, data });
+  if (state.pendingReqId && state.pendingReqPayloadHash === key) return state.pendingReqId;
+  state.pendingReqPayloadHash = key;
+  state.pendingReqId = genId('REQ');
+  return state.pendingReqId;
+}
+
+function startSubmitWatchdog(btn) {
+  clearSubmitWatchdog();
+  state.submitInFlight = true;
+  const startAt = Date.now();
+  btn.disabled = true;
+  btn.textContent = '同步寫入雲端中... (0s)';
+  clearFormStatus();
+
+  state.submitTimer = setInterval(() => {
+    const sec = Math.floor((Date.now() - startAt) / 1000);
+    btn.textContent = `同步寫入雲端中... (${sec}s)`;
+  }, 1000);
+
+  state.submitTimeout = setTimeout(() => {
+    if (!state.submitInFlight) return;
+    resetSubmitBtn('重試同步寫入');
+    showFormStatus('danger',
+      `<strong>雲端回應逾時（超過 ${SUBMIT_TIMEOUT_MS / 1000} 秒無回應）</strong>` +
+      `<div style="font-size:12px;margin-top:4px;">常見原因：① 未更新部署為「新版本」；② 瀏覽器同時登入多個 Google 帳號導致連線被擋；③ 網路不穩或試算表正被鎖定。<br>重試時會沿用同一筆防重複序號（<code>requestId</code>），不會重複寫入兩筆資料。</div>` +
+      `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">` +
+      `<button type="button" class="btn btn-sm btn-outline" onclick="testCloudConnection()">測試雲端連線</button>` +
+      `<button type="button" class="btn btn-sm btn-outline" onclick="syncFromCloud()">重新整理雲端資料</button>` +
+      `</div>`
+    );
+    showToast('雲端回應逾時，已解除鎖定供檢查重試', 'err');
+  }, SUBMIT_TIMEOUT_MS);
+}
+
+function setConnPill(status, text) {
+  const pill = document.getElementById('connPill');
+  const txt = document.getElementById('connText');
+  if (!pill || !txt) return;
+  pill.classList.remove('cloud', 'err');
+  if (status === 'cloud') pill.classList.add('cloud');
+  if (status === 'err') pill.classList.add('err');
+  txt.textContent = text;
+}
+
+function validateRequiredFields(data) {
+  clearAllFormInvalid();
+  const missing = [];
+  let firstEl = null;
+  const markInvalid = (elId, label) => {
+    missing.push(label);
+    const el = document.getElementById(elId);
+    if (el) { el.classList.add('field-invalid'); if (!firstEl) firstEl = el; }
+  };
+
+  if (!data['留駐單位']) markInvalid('f_unit', '留駐單位');
+  if (!data['班別']) markInvalid('f_shift', '班別');
+  if (!data['起始日期']) markInvalid('f_startDate', '起始日期');
+  if (!/^\d{2}:\d{2}$/.test(data['起始時'] || '')) {
+    const hhOk = !!document.getElementById('f_startTime_hh').value;
+    const mmOk = !!document.getElementById('f_startTime_mm').value;
+    if (!hhOk) document.getElementById('f_startTime_hh').classList.add('field-invalid');
+    if (!mmOk) document.getElementById('f_startTime_mm').classList.add('field-invalid');
+    missing.push('起始時間（24小時制）');
+    if (!firstEl) firstEl = document.getElementById(!hhOk ? 'f_startTime_hh' : 'f_startTime_mm');
+  }
+  if (!data['結束日期']) markInvalid('f_endDate', '結束日期');
+  if (!/^\d{2}:\d{2}$/.test(data['結束時'] || '')) {
+    const hhOk = !!document.getElementById('f_endTime_hh').value;
+    const mmOk = !!document.getElementById('f_endTime_mm').value;
+    if (!hhOk) document.getElementById('f_endTime_hh').classList.add('field-invalid');
+    if (!mmOk) document.getElementById('f_endTime_mm').classList.add('field-invalid');
+    missing.push('結束時間（24小時制）');
+    if (!firstEl) firstEl = document.getElementById(!hhOk ? 'f_endTime_hh' : 'f_endTime_mm');
+  }
+  if (!data['星期']) markInvalid('f_weekday', '星期');
+  if (!data['天氣']) markInvalid('f_weather', '天氣');
+  if (!data['填表人']) markInvalid('f_author', '填表人');
+
+  let completeWorkCount = 0;
+  for (let i = 1; i <= 15; i++) {
+    const wt = (data[`項次${i}時間`] || '').trim();
+    const wd = (data[`項次${i}紀要`] || '').trim();
+    if (wt && wd) completeWorkCount++;
+    else if (wt && !wd) {
+      missing.push(`項次 ${i} 工作紀要`);
+      const row = document.getElementById(`workRow_${i}`);
+      if (row) row.classList.add('row-invalid');
+      const el = document.getElementById(`f_wd_${i}`);
+      if (el) { el.classList.add('field-invalid'); if (!firstEl) firstEl = el; }
+    } else if (!wt && wd) {
+      missing.push(`項次 ${i} 時間`);
+      const row = document.getElementById(`workRow_${i}`);
+      if (row) row.classList.add('row-invalid');
+      const el = document.getElementById(`f_wt_${i}`);
+      if (el) { el.classList.add('field-invalid'); if (!firstEl) firstEl = el; }
+    }
+  }
+  if (completeWorkCount === 0 && !missing.some(m => m.startsWith('項次 '))) {
+    missing.push('今日工作紀要（項次 1 時間與工作紀要）');
+    const row1 = document.getElementById('workRow_1');
+    if (row1) row1.classList.add('row-invalid');
+    const wt1 = document.getElementById('f_wt_1');
+    const wd1 = document.getElementById('f_wd_1');
+    if (wt1) { wt1.classList.add('field-invalid'); if (!firstEl) firstEl = wt1; }
+    if (wd1) wd1.classList.add('field-invalid');
+  }
+
+  if (missing.length > 0) {
+    showFormStatus('danger',
+      `<strong>尚有必填欄位未完成，無法送出：</strong>` +
+      `<div style="margin-top:4px;font-size:12.5px;">${missing.map(m => `• ${esc(m)}`).join('　')}</div>`
+    );
+    showToast(`請先填寫必填欄位（缺 ${missing.length} 項）`, 'warn');
+    if (firstEl) {
+      firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => { try { firstEl.focus(); } catch (e) {} }, 250);
+    }
+    return false;
+  }
+  clearFormStatus();
+  return true;
+}
+
+function submitForm(force = false) {
+  if (!ensureCloudReady()) return;
+  if (state.submitInFlight) { showToast('正在寫入中，請稍候...', 'warn'); return; }
+  const data = collectFormData();
+  if (!validateRequiredFields(data)) return;
+  const operator = state.adminUnlocked
+    ? (document.getElementById('f_operator').value.trim() || data['填表人'] || '現場人員')
+    : (data['填表人'] || '現場人員');
+  const note = state.adminUnlocked ? document.getElementById('f_changeNote').value.trim() : '';
+  const btn = document.getElementById('btnSubmitForm');
+  const reqId = getIdempotentReqId(data);
+
+  if (state.editingIndex) {
+    const targetIdx = state.editingIndex;
+    const targetRec = state.records.find(r => r.data['紀錄索引'] === targetIdx);
+    if (targetRec && !canManageRecord(targetRec.data)) {
+      openLockedNoticeModal(targetIdx, '已超過時間無法刪除 請通知主管協助');
+      return;
+    }
+    const expectedV = state.editingVersion;
+    data['紀錄索引'] = targetIdx;
+    startSubmitWatchdog(btn);
+    try {
+      google.script.run
+        .withSuccessHandler(res => {
+          try {
+            resetSubmitBtn();
+            if (!res || typeof res !== 'object') {
+              showFormStatus('danger', formatGasErrorHint('後端回傳空值（null），請檢查 程式碼.gs 紀錄'));
+              showToast('雲端回傳異常', 'err'); return;
+            }
+            if (!res.ok && res.code === 'CONFLICT') {
+              state.pendingConflict = { targetIdx, localData: data, serverRecord: res.serverRecord, operator, note };
+              showConflictModal(res.serverRecord, data, res.message); return;
+            }
+            if (!res.ok && (res.code === 'EXPIRED_EDIT' || res.code === 'EXPIRED_2_DAYS' || res.code === 'EXPIRED_3_DAYS')) {
+              openLockedNoticeModal(targetIdx, '已超過時間無法刪除 請通知主管協助'); return;
+            }
+            if (!res.ok) {
+              showFormStatus('danger', formatGasErrorHint(res.message || '更新失敗'));
+              showToast(res.message || '更新失敗', 'err'); return;
+            }
+            if (res.unchanged) {
+              showToast('欄位無變更，未產生新版本', 'warn');
+              showFormStatus('info', '欄位內容與雲端完全相同，未建立新版本。'); return;
+            }
+            if (!res.record || !res.record.data) {
+              showFormStatus('danger', formatGasErrorHint('後端回傳資料結構不完整')); return;
+            }
+            state.pendingReqId = null; state.pendingReqPayloadHash = null;
+            clearFormStatus();
+            const pos = state.records.findIndex(r => r.data['紀錄索引'] === targetIdx);
+            if (pos >= 0) state.records[pos] = res.record;
+            else state.records.push(res.record);
+            setConnPill('cloud', '雲端');
+            finishSubmitSuccess(res.record, true, (res.record.revisions && res.record.revisions[0]) || { operator, summary: note, diffs: [] });
+          } catch (uiErr) {
+            resetSubmitBtn();
+            showFormStatus('danger', formatGasErrorHint('前端處理錯誤：' + uiErr.message));
+          }
+        })
+        .withFailureHandler(err => {
+          resetSubmitBtn();
+          setConnPill('err', '未連線');
+          showFormStatus('danger', formatGasErrorHint(err && err.message ? err.message : err));
+          showToast('雲端寫入失敗', 'err');
+        })
+        .apiUpdateRecord({ recordIndex: targetIdx, expectedVersion: expectedV, force, operator, summary: note, data, requestId: reqId, adminToken: state.adminToken || '' });
+    } catch (callErr) {
+      resetSubmitBtn();
+      showFormStatus('danger', formatGasErrorHint('呼叫失敗：' + callErr.message));
+    }
+    return;
+  }
+
+  startSubmitWatchdog(btn);
+  try {
+    google.script.run
+      .withSuccessHandler(res => {
+        try {
+          resetSubmitBtn();
+          if (!res || typeof res !== 'object') {
+            showFormStatus('danger', formatGasErrorHint('後端回傳空值（null），請檢查 程式碼.gs 紀錄'));
+            showToast('雲端回傳異常', 'err'); return;
+          }
+          if (!res.ok) {
+            showFormStatus('danger', formatGasErrorHint(res.message || '新增失敗'));
+            showToast(res.message || '新增失敗', 'err'); return;
+          }
+          if (!res.record || !res.record.data) {
+            showFormStatus('danger', formatGasErrorHint('後端回傳資料結構不完整')); return;
+          }
+          state.pendingReqId = null; state.pendingReqPayloadHash = null;
+          clearFormStatus();
+          const existsPos = state.records.findIndex(r => r.data['紀錄索引'] === res.record.data['紀錄索引']);
+          if (existsPos >= 0) state.records[existsPos] = res.record;
+          else state.records.push(res.record);
+          setConnPill('cloud', '雲端');
+          finishSubmitSuccess(res.record, false, (res.record.revisions && res.record.revisions[0]) || { operator, summary: note || '新增留駐服務日誌', diffs: [] });
+        } catch (uiErr) {
+          resetSubmitBtn();
+          showFormStatus('danger', formatGasErrorHint('前端處理錯誤：' + uiErr.message));
+        }
+      })
+      .withFailureHandler(err => {
+        resetSubmitBtn();
+        setConnPill('err', '未連線');
+        showFormStatus('danger', formatGasErrorHint(err && err.message ? err.message : err));
+        showToast('雲端寫入失敗', 'err');
+      })
+      .apiCreateRecord({ data, operator, summary: note || '新增留駐服務日誌', requestId: reqId, adminToken: state.adminToken || '' });
+  } catch (callErr) {
+    resetSubmitBtn();
+    showFormStatus('danger', formatGasErrorHint('呼叫失敗：' + callErr.message));
+  }
+}
+
+function finishSubmitSuccess(rec, isEdit, rev) {
+  state.editingIndex = null;
+  state.editingVersion = null;
+  document.getElementById('editBanner').style.display = 'none';
+  updateCancelEditBtn();
+  resetSubmitBtn('確定送出');
+  refreshUnitSelectors();
+  refreshSingleDropdown(true);
+  renderKPIs();
+  renderManageTable();
+  if (state.adminUnlocked) fetchAdminRevisions();
+
+  const idx = rec.data['紀錄索引'];
+  const dispIdx = displayRecordIndex(idx);
+  document.getElementById('submitModalTitle').textContent = isEdit ? `已儲存修改（${dispIdx} · v${rec.version}）` : `已建立新紀錄（${dispIdx} · v1）`;
+  let bodyHtml = `
+    <p style="margin-top:0;"><strong>日期／單位：</strong>${esc(dispIdx)}<br>
+    <strong>留駐單位／班別：</strong>${esc(rec.data['留駐單位'])} ／ ${esc(rec.data['班別'])}<br>
+    <strong>版本／操作人員：</strong>v${rec.version} ／ ${esc(rev.operator)}<br>
+    <strong>變更摘要：</strong>${esc(rev.summary)}</p>`;
+  if (isEdit && rev.diffs && rev.diffs.length) bodyHtml += renderDiffTableHTML(rev.diffs);
+  document.getElementById('submitModalBody').innerHTML = bodyHtml;
+  document.getElementById('submitModalFoot').innerHTML = `<button type="button" class="btn btn-primary" onclick="closeModal('submitModal');clearForm();">關閉</button>`;
+  openModal('submitModal');
+  showToast(isEdit ? `已更新為 v${rec.version}` : '新紀錄已寫入雲端', 'ok');
+}
+
+function jumpToSingle(idx) {
+  if (!state.adminUnlocked) { showToast('單筆套印功能需輸入管理密碼後才能使用', 'warn'); return; }
+  if (isMobileView()) { showToast('手機版僅顯示「日誌填寫」與「記錄修改」，套印預覽請使用電腦版', 'warn'); return; }
+  switchTab('single');
+  document.getElementById('singleUnitFilter').value = '';
+  refreshSingleDropdown(false);
+  document.getElementById('singleSelect').value = idx;
+  renderSingleSheet();
+}
+
+function fixWeekday(idx, expectedWd) {
+  if (!ensureCloudReady()) return;
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (!rec) return;
+  if (!canManageRecord(rec.data)) { openLockedNoticeModal(idx, '已超過時間無法刪除 請通知主管協助'); return; }
+  const oldWd = rec.data['星期'] || '';
+  showToast('正在雲端校正星期...', 'ok');
+  google.script.run
+    .withSuccessHandler(res => {
+      if (!res || !res.ok) { showToast((res && res.message) || '校正失敗', 'err'); return; }
+      const pos = state.records.findIndex(r => r.data['紀錄索引'] === idx);
+      if (pos >= 0) state.records[pos] = res.record;
+      renderSingleSheet(); renderManageTable(); renderKPIs(); renderGlobalAudit();
+      showToast(`已校正星期為「${expectedWd}」（v${res.record.version}）`, 'ok');
+    })
+    .withFailureHandler(err => showToast('校正星期失敗：' + (err && err.message ? err.message : err), 'err'))
+    .apiFixWeekday({ recordIndex: idx, expectedVersion: rec.version, oldWeekday: oldWd, newWeekday: expectedWd, requestId: genId('FIX'), adminToken: state.adminToken || '' });
+}
+
+function duplicateAsNew(idx) {
+  if (!state.adminUnlocked) { showToast('複製功能需輸入管理密碼後才能使用', 'warn'); return; }
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (!rec) return;
+  state.editingIndex = null; state.editingVersion = null;
+  document.getElementById('editBanner').style.display = 'none';
+  document.getElementById('btnSubmitForm').textContent = '確定送出';
+  updateCancelEditBtn();
+  const copy = Object.assign({}, rec.data, { '紀錄索引': '' });
+  populateForm(copy);
+  switchTab('form');
+  showToast('已複製內容至表單，送出後將建立新紀錄', 'ok');
+}
+
+function deleteRecord(idx) {
+  if (!ensureCloudReady()) return;
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (!rec) { showToast('找不到該筆紀錄', 'err'); return; }
+  if (!canDeleteRecord(rec.data)) { openLockedNoticeModal(idx, '已超過時間無法刪除 請通知主管協助'); return; }
+  state.pendingDeleteIndex = idx;
+  state.deleteInFlight = false;
+  const targetEl = document.getElementById('delConfirmTarget');
+  if (targetEl) {
+    const sh = rec.data['班別'] ? `（${rec.data['班別']}）` : '';
+    targetEl.textContent = `${displayRecordIndex(idx)}${sh}`;
+  }
+  const cBtn = document.getElementById('btnDelConfirm');
+  const xBtn = document.getElementById('btnDelCancel');
+  if (cBtn) { cBtn.disabled = false; cBtn.textContent = '確定刪除'; }
+  if (xBtn) xBtn.disabled = false;
+  openModal('deleteConfirmModal');
+}
+
+function openLockedNoticeModal(idx, customMsg) {
+  const rec = idx ? state.records.find(r => r.data['紀錄索引'] === idx) : null;
+  const targetEl = document.getElementById('lockedNoticeTarget');
+  if (targetEl) {
+    if (idx) {
+      const sh = (rec && rec.data && rec.data['班別']) ? `（${rec.data['班別']}）` : '';
+      targetEl.textContent = `${displayRecordIndex(idx)}${sh}`;
+      targetEl.style.display = '';
+    } else {
+      targetEl.textContent = '';
+      targetEl.style.display = 'none';
+    }
+  }
+  const msgEl = document.getElementById('lockedNoticeMsg');
+  if (msgEl) msgEl.textContent = customMsg || '已超過時間無法刪除 請通知主管協助';
+  openModal('lockedNoticeModal');
+}
+
+function closeDeleteConfirmModal() {
+  if (state.deleteInFlight) return;
+  state.pendingDeleteIndex = null;
+  closeModal('deleteConfirmModal');
+}
+
+function confirmExecuteDelete() {
+  if (state.deleteInFlight) return;
+  const idx = state.pendingDeleteIndex;
+  if (!idx) { closeDeleteConfirmModal(); return; }
+  if (!ensureCloudReady()) { closeDeleteConfirmModal(); return; }
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (rec && !canDeleteRecord(rec.data)) {
+    state.pendingDeleteIndex = null;
+    closeModal('deleteConfirmModal');
+    openLockedNoticeModal(idx, '已超過時間無法刪除 請通知主管協助');
+    return;
+  }
+  state.deleteInFlight = true;
+  const cBtn = document.getElementById('btnDelConfirm');
+  const xBtn = document.getElementById('btnDelCancel');
+  if (cBtn) { cBtn.disabled = true; cBtn.textContent = '刪除中...'; }
+  if (xBtn) xBtn.disabled = true;
+
+  google.script.run
+    .withSuccessHandler(res => {
+      state.deleteInFlight = false;
+      state.pendingDeleteIndex = null;
+      closeModal('deleteConfirmModal');
+      if (cBtn) { cBtn.disabled = false; cBtn.textContent = '確定刪除'; }
+      if (xBtn) xBtn.disabled = false;
+      if (res && !res.ok && res.code === 'EXPIRED_DELETE') {
+        openLockedNoticeModal(idx, '已超過時間無法刪除 請通知主管協助'); return;
+      }
+      if (!res || !res.ok) { showToast((res && res.message) || '刪除失敗，請稍後再試', 'err'); return; }
+      syncFromCloud(false);
+      showToast('已刪除紀錄', 'ok');
+    })
+    .withFailureHandler(() => {
+      state.deleteInFlight = false;
+      state.pendingDeleteIndex = null;
+      closeModal('deleteConfirmModal');
+      if (cBtn) { cBtn.disabled = false; cBtn.textContent = '確定刪除'; }
+      if (xBtn) xBtn.disabled = false;
+      showToast('刪除失敗，請確認網路連線後再試', 'err');
+    })
+    .apiDeleteRecord({
+      recordIndex: idx,
+      operator: (state.adminUnlocked ? document.getElementById('f_operator').value.trim() : '') || '現場人員',
+      adminToken: state.adminToken || ''
+    });
+}
+
+// ============ CONFLICT MODAL ============
+function showConflictModal(serverRec, localData, msg) {
+  const diffs = computeDiffs(serverRec.data, localData);
+  document.getElementById('conflictModalBody').innerHTML = `
+    <div class="alert alert-warn"><span>${esc(msg)}。以下為「雲端最新」與「您目前修改」的差異：</span></div>
+    ${diffs.length ? renderDiffTableHTML(diffs, '雲端最新值', '您的編輯值') : '<p>目前欄位內容與雲端相同。</p>'}
+  `;
+  openModal('conflictModal');
+}
+function resolveConflict(choice) {
+  const ctx = state.pendingConflict;
+  closeModal('conflictModal');
+  if (!ctx) return;
+  if (choice === 'loadServer') {
+    const pos = state.records.findIndex(r => r.data['紀錄索引'] === ctx.targetIdx);
+    if (pos >= 0) state.records[pos] = ctx.serverRecord;
+    startEditRecord(ctx.targetIdx);
+    showToast('已載入雲端最新版本', 'ok');
+  } else if (choice === 'keepLocal') {
+    state.editingVersion = ctx.serverRecord.version;
+    showToast('已保留編輯內容，您可再檢視後重新送出', 'warn');
+  } else if (choice === 'forceOverwrite') {
+    submitForm(true);
+  }
+  state.pendingConflict = null;
+}
+
+// ============ AUDIT & HISTORY UI ============
+function renderDiffTableHTML(diffs, lblBefore = '修改前', lblAfter = '修改後') {
+  if (!diffs || !diffs.length) return '<div style="font-size:12px;color:var(--muted);">（無欄位差異）</div>';
+  return `<table class="diff-table">
+    <thead><tr><th style="width:26%;">欄位</th><th style="width:37%;">${esc(lblBefore)}</th><th style="width:37%;">${esc(lblAfter)}</th></tr></thead>
+    <tbody>
+      ${diffs.map(df => {
+        const fKey = df.field || df.label || '';
+        const bDisp = formatFieldValueForDisplay(fKey, df.before);
+        const aDisp = formatFieldValueForDisplay(fKey, df.after);
+        return `<tr>
+          <td><strong>${esc(df.label || df.field)}</strong></td>
+          <td class="diff-before" data-label="${esc(lblBefore)}"><span class="diff-val">${esc(bDisp || '（空白）')}</span></td>
+          <td class="diff-after" data-label="${esc(lblAfter)}"><span class="diff-val">${esc(aDisp || '（空白）')}</span></td>
+        </tr>`;
+      }).join('')}
+    </tbody>
+  </table>`;
+}
+
+function renderTimelineItemHTML(rv, options = {}) {
+  const actCls = 'act-' + (rv.action || 'UPDATE');
+  const badgeCls = rv.action === 'CREATE' ? 'badge-create' :
+                   rv.action === 'FIX_WEEKDAY' ? 'badge-fix' :
+                   rv.action === 'RESTORE' ? 'badge-restore' :
+                   rv.action === 'DELETE' ? 'badge-delete' : 'badge-update';
+  const actTxt = ACTION_LABEL[rv.action] || rv.action;
+  const snapId = 'snap_' + esc(rv.revId);
+  const nonEmptySnap = HEADERS.filter(h => rv.snapshot && String(rv.snapshot[h] || '').trim() !== '');
+  const canRestore = options.allowRestore && rv.action !== 'DELETE' && !options.isCurrentLatest;
+
+  return `
+    <div class="tl-item ${actCls}">
+      <div class="tl-head">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <span class="badge ${badgeCls}">${esc(actTxt)}</span>
+          <span class="badge badge-ver">v${rv.version}</span>
+          ${options.showRecordIndex ? `<strong style="color:var(--navy);">${esc(displayRecordIndex(rv.recordIndex))}</strong>` : ''}
+        </div>
+        <div class="tl-meta">
+          <span>${esc(formatDateTime24(rv.timestamp))}</span>
+          <span>人員：<strong>${esc(rv.operator || '—')}</strong></span>
+          ${canRestore ? `<button class="btn btn-sm btn-outline" onclick="restoreVersion('${esc(rv.recordIndex)}', ${rv.version})">還原至此版本</button>` : ''}
+        </div>
+      </div>
+      <div class="tl-summary">${esc(rv.summary || '')}</div>
+      ${rv.action !== 'CREATE' && rv.diffs && rv.diffs.length ? renderDiffTableHTML(rv.diffs) : ''}
+      ${rv.action === 'CREATE' ? `<div style="font-size:12px;color:var(--muted);">建立時共填入 ${nonEmptySnap.length} 個非空白欄位。</div>` : ''}
+      <div style="margin-top:8px;">
+        <button type="button" class="btn btn-sm btn-outline tl-snap-btn" onclick="toggleSnapshot('${snapId}')">檢視／收合完整快照（${nonEmptySnap.length} 欄有值）</button>
+        <div id="${snapId}" style="display:none;" class="snap-box">
+          ${nonEmptySnap.map(h => `<div class="snap-item"><b>${esc(h)}：</b>${esc(formatFieldValueForDisplay(h, rv.snapshot[h]))}</div>`).join('') || '（全部空白）'}
+        </div>
+      </div>
+    </div>`;
+}
+
+function toggleSnapshot(id) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = el.style.display === 'none' ? 'grid' : 'none';
+}
+
+function openHistoryModal(idx) {
+  if (!state.adminUnlocked || !state.adminToken) { showToast('修改歷程需輸入管理密碼後才能查看', 'warn'); return; }
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (!rec) return;
+  const titleEl = document.getElementById('historyModalTitle');
+  const bodyEl = document.getElementById('historyModalBody');
+  titleEl.textContent = `修改歷程｜${displayRecordIndex(idx)}（目前 v${rec.version || 1}）`;
+  const renderList = list => {
+    const revs = (list || []).slice().sort((a, b) => b.version - a.version);
+    bodyEl.innerHTML = revs.length
+      ? `<div class="timeline">${revs.map((rv, i) => renderTimelineItemHTML(rv, { allowRestore: true, isCurrentLatest: i === 0 })).join('')}</div>`
+      : '<p style="color:var(--muted);">尚無修改歷程。</p>';
+  };
+  openModal('historyModal');
+  if (rec.revisions && rec.revisions.length) { renderList(rec.revisions); return; }
+  bodyEl.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted);"><div class="cloud-spinner"></div><div>正在從雲端載入修改歷程...</div></div>';
+  google.script.run
+    .withSuccessHandler(res => {
+      if (res && res.code === 'UNAUTHORIZED') { closeModal('historyModal'); handleAdminUnauthorized(res.message); return; }
+      if (!res || !res.ok) { bodyEl.innerHTML = `<div class="alert alert-danger">${esc((res && res.message) || '載入修改歷程失敗')}</div>`; return; }
+      rec.revisions = res.revisions || [];
+      renderList(rec.revisions);
+    })
+    .withFailureHandler(err => {
+      bodyEl.innerHTML = `<div class="alert alert-danger">載入失敗：${esc((err && err.message) || err)}</div>`;
+    })
+    .apiGetRecordRevisions({ recordIndex: idx, adminToken: state.adminToken });
+}
+
+function restoreVersion(idx, targetVersion) {
+  if (!ensureCloudReady()) return;
+  const rec = state.records.find(r => r.data['紀錄索引'] === idx);
+  if (!rec) return;
+  if (!confirm(`確定將「${displayRecordIndex(idx)}」還原至 v${targetVersion} 的快照內容嗎？\n（系統會新增一筆「還原版本」v${(rec.version||1)+1} 紀錄，不會覆蓋既有歷程）`)) return;
+  showToast('正在雲端還原版本...', 'ok');
+  google.script.run
+    .withSuccessHandler(res => {
+      if (res && res.code === 'UNAUTHORIZED') { handleAdminUnauthorized(res.message); return; }
+      if (!res || !res.ok) { showToast((res && res.message) || '還原失敗', 'err'); return; }
+      const pos = state.records.findIndex(r => r.data['紀錄索引'] === idx);
+      if (pos >= 0) state.records[pos] = res.record;
+      openHistoryModal(idx); renderManageTable(); renderSingleSheet(); fetchAdminRevisions();
+      showToast(`已還原至 v${targetVersion} 快照（新版本 v${res.record.version}）`, 'ok');
+    })
+    .withFailureHandler(err => showToast('還原失敗：' + (err && err.message ? err.message : err), 'err'))
+    .apiRestoreVersion({ recordIndex: idx, targetVersion, expectedVersion: rec.version, requestId: genId('RST'), adminToken: state.adminToken || '' });
+}
+
+// ============ TAB 4: MANAGE & KPI ============
+function renderKPIs() {
+  const total = state.records.length;
+  const m = state.records.filter(r => r.data['班別'] === '早班').length;
+  const n = state.records.filter(r => r.data['班別'] === '晚班').length;
+  const units = new Set(state.records.map(r => r.data['留駐單位']).filter(Boolean)).size;
+  const totalEdits = getAllRevisionsSorted().filter(rv => rv.action !== 'CREATE').length;
+  const warnCount = state.records.filter(r => detectIssues(r.data).some(i => i.type === 'weekday' || i.type === 'sci')).length;
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card"><div class="kpi-val">${total}</div><div class="kpi-lbl">日誌總筆數</div></div>
+    <div class="kpi-card"><div class="kpi-val">${m} / ${n}</div><div class="kpi-lbl">早班 ／ 晚班</div></div>
+    <div class="kpi-card"><div class="kpi-val">${units}</div><div class="kpi-lbl">留駐單位數</div></div>
+    <div class="kpi-card accent"><div class="kpi-val">${totalEdits}</div><div class="kpi-lbl">累計修改／校正次數</div></div>
+    <div class="kpi-card ${warnCount ? 'warn' : ''}"><div class="kpi-val">${warnCount}</div><div class="kpi-lbl">格式／星期待提醒</div></div>
+  `;
+}
+
+function onAdminButtonClick() {
+  if (state.adminUnlocked) { lockAdminMode(); return; }
+  if (!ensureCloudReady()) return;
+  const inp = document.getElementById('adminPwdInput');
+  const err = document.getElementById('adminPwdErr');
+  const btn = document.getElementById('btnAdminVerifySubmit');
+  if (inp) { inp.value = ''; inp.disabled = false; }
+  if (err) { err.style.display = 'none'; err.textContent = ''; }
+  if (btn) { btn.disabled = false; btn.textContent = '確認解鎖'; }
+  openModal('adminAuthModal');
+  setTimeout(() => { if (inp) inp.focus(); }, 80);
+}
+
+function handleAdminUnauthorized(msg) {
+  lockAdminMode(true);
+  showToast(msg || '管理授權已逾期或失效，請重新輸入管理密碼。', 'warn');
+}
+
+function fetchAdminRevisions() {
+  if (!state.adminUnlocked || !state.adminToken || !IS_GAS) return;
+  google.script.run
+    .withSuccessHandler(res => {
+      if (res && res.code === 'UNAUTHORIZED') { handleAdminUnauthorized(res.message); return; }
+      if (!res || !res.ok) return;
+      const list = Array.isArray(res.revisions) ? res.revisions : [];
+      state.allRevisionsCache = list;
+      const byIdx = {};
+      list.forEach(rv => {
+        if (!byIdx[rv.recordIndex]) byIdx[rv.recordIndex] = [];
+        byIdx[rv.recordIndex].push(rv);
+      });
+      state.records.forEach(r => {
+        const idx = r.data['紀錄索引'];
+        r.revisions = (byIdx[idx] || []).sort((a, b) => b.version - a.version);
+      });
+      renderKPIs(); renderManageTable(); renderGlobalAudit();
+    })
+    .withFailureHandler(() => {})
+    .apiGetAllRevisions({ adminToken: state.adminToken });
+}
+
+function submitAdminPassword() {
+  if (state.adminVerifying) return;
+  if (!ensureCloudReady()) return;
+  const inp = document.getElementById('adminPwdInput');
+  const err = document.getElementById('adminPwdErr');
+  const btn = document.getElementById('btnAdminVerifySubmit');
+  const val = inp ? inp.value.trim() : '';
+  if (!val) {
+    if (err) { err.textContent = '請輸入管理密碼。'; err.style.display = 'block'; }
+    if (inp) inp.focus(); return;
+  }
+
+  state.adminVerifying = true;
+  if (inp) inp.disabled = true;
+  if (btn) { btn.disabled = true; btn.textContent = '雲端驗證中...'; }
+  if (err) err.style.display = 'none';
+
+  let finished = false;
+  const timer = setTimeout(() => {
+    if (finished) return;
+    finished = true;
+    state.adminVerifying = false;
+    if (inp) inp.disabled = false;
+    if (btn) { btn.disabled = false; btn.textContent = '確認解鎖'; }
+    if (err) { err.textContent = '驗證逾時（15 秒無回應），請檢查網路或確認 程式碼.gs 已更新。'; err.style.display = 'block'; }
+  }, 15000);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      state.adminVerifying = false;
+      if (inp) inp.disabled = false;
+      if (btn) { btn.disabled = false; btn.textContent = '確認解鎖'; }
+
+      if (!res || !res.ok || !res.adminToken) {
+        if (err) { err.textContent = (res && res.message) || '密碼錯誤，請重新輸入。'; err.style.display = 'block'; }
+        if (inp) { inp.value = ''; inp.focus(); }
+        return;
+      }
+
+      state.adminToken = res.adminToken;
+      state.adminUnlocked = true;
+      document.body.classList.add('admin-unlocked');
+      if (res.serverToday) state.serverToday = res.serverToday;
+      setAdminToggleButton(true);
+      closeModal('adminAuthModal');
+      if (inp) inp.value = '';
+      updateManageCountBadges(); renderKPIs(); renderManageTable(); renderGlobalAudit(); fetchAdminRevisions();
+      showToast('管理模式已解鎖（已開啟單筆套印、指定早晚班、完整紀錄、搜尋與資料工具）', 'ok');
+    })
+    .withFailureHandler(failErr => {
+      if (finished) return;
+      finished = true; clearTimeout(timer);
+      state.adminVerifying = false;
+      if (inp) inp.disabled = false;
+      if (btn) { btn.disabled = false; btn.textContent = '確認解鎖'; }
+      if (err) {
+        err.textContent = '後端驗證失敗：' + ((failErr && failErr.message) || failErr);
+        err.style.display = 'block';
+      }
+    })
+    .apiVerifyAdminPassword({ password: val });
+}
+
+function lockAdminMode(silentExpired = false) {
+  const oldToken = state.adminToken;
+  state.adminToken = null;
+  state.adminUnlocked = false;
+  state.allRevisionsCache = [];
+  state.records.forEach(r => { r.revisions = []; });
+  document.body.classList.remove('admin-unlocked');
+  setAdminToggleButton(false);
+  updateManageCountBadges();
+  const pingBox = document.getElementById('adminPingBox');
+  if (pingBox) { pingBox.style.display = 'none'; pingBox.innerHTML = ''; }
+  const opEl = document.getElementById('f_operator');
+  const noteEl = document.getElementById('f_changeNote');
+  if (opEl) opEl.value = '';
+  if (noteEl) noteEl.value = '';
+  clearManageFilters();
+  switchManageSub('records');
+  closeModal('historyModal');
+  closeModal('changePwdModal');
+  if (!state.deleteInFlight) closeModal('deleteConfirmModal');
+  closeModal('lockedNoticeModal');
+  ensureValidTabForViewport(true);
+  if (oldToken && IS_GAS) {
+    try { google.script.run.withFailureHandler(() => {}).apiLogoutAdmin({ adminToken: oldToken }); } catch (e) {}
+  }
+  if (!silentExpired) showToast('管理模式已鎖定並隱藏', 'ok');
+}
+
+function openChangePwdModal() {
+  if (!state.adminUnlocked || !state.adminToken) { showToast('請先解鎖管理模式', 'warn'); return; }
+  ['chgPwdCur', 'chgPwdNew', 'chgPwdConfirm'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.value = ''; el.disabled = false; }
+  });
+  const err = document.getElementById('chgPwdErr');
+  if (err) { err.style.display = 'none'; err.textContent = ''; }
+  const btn = document.getElementById('btnChgPwdSubmit');
+  if (btn) { btn.disabled = false; btn.textContent = '確認變更'; }
+  openModal('changePwdModal');
+  setTimeout(() => { const el = document.getElementById('chgPwdCur'); if (el) el.focus(); }, 80);
+}
+
+function submitChangeAdminPassword() {
+  if (!ensureCloudReady()) return;
+  const curEl = document.getElementById('chgPwdCur');
+  const newEl = document.getElementById('chgPwdNew');
+  const cfmEl = document.getElementById('chgPwdConfirm');
+  const err = document.getElementById('chgPwdErr');
+  const btn = document.getElementById('btnChgPwdSubmit');
+  const curPwd = curEl ? curEl.value.trim() : '';
+  const newPwd = newEl ? newEl.value.trim() : '';
+  const cfmPwd = cfmEl ? cfmEl.value.trim() : '';
+
+  const showErr = msg => { if (err) { err.textContent = msg; err.style.display = 'block'; } };
+  if (!curPwd || !newPwd || !cfmPwd) { showErr('請完整填寫三個密碼欄位。'); return; }
+  if (newPwd.length < 4 || newPwd.length > 64) { showErr('新密碼長度須介於 4 到 64 個字元。'); return; }
+  if (newPwd !== cfmPwd) { showErr('兩次輸入的新密碼不一致。'); return; }
+
+  if (err) err.style.display = 'none';
+  if (btn) { btn.disabled = true; btn.textContent = '更新中...'; }
+
+  google.script.run
+    .withSuccessHandler(res => {
+      if (btn) { btn.disabled = false; btn.textContent = '確認變更'; }
+      if (res && res.code === 'UNAUTHORIZED') { handleAdminUnauthorized(res.message); return; }
+      if (!res || !res.ok) { showErr((res && res.message) || '變更失敗，請確認目前密碼。'); return; }
+      if (res.adminToken) state.adminToken = res.adminToken;
+      closeModal('changePwdModal');
+      showToast('管理密碼已更新至雲端指令碼屬性（ScriptProperties）', 'ok');
+    })
+    .withFailureHandler(failErr => {
+      if (btn) { btn.disabled = false; btn.textContent = '確認變更'; }
+      showErr('更新失敗：' + ((failErr && failErr.message) || failErr));
+    })
+    .apiChangeAdminPassword({ adminToken: state.adminToken, currentPassword: curPwd, newPassword: newPwd });
+}
+
+const MANAGE_SORT_LABELS = {
+  auto: '自動排序：最新第 1 筆在最上方（日期新→舊／時間新→舊）',
+  date_desc_time_asc: '日期新→舊／當日早→晚',
+  date_asc_time_asc: '日期舊→新／當日早→晚',
+  index_desc: '紀錄索引（新→舊）',
+  index_asc: '紀錄索引（舊→新）'
+};
+
+function normalizeDateKey(dateStr) {
+  const s = String(dateStr || '').trim();
+  const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (!m) return '';
+  return `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+}
+
+function extractTimeSortKey(timeStr) {
+  const txt = formatTime24(timeStr).text;
+  const m = String(txt || '').match(/(\d{2}:\d{2})/);
+  return m ? m[1] : '';
+}
+
+function parseIndexSortParts(idx) {
+  const raw = String(idx || '').trim();
+  const numM = raw.match(/\(#(\d+)\)\s*$/);
+  const num = numM ? Number(numM[1]) : 0;
+  const base = raw.replace(/\s*\(#\d+\)\s*$/, '').trim();
+  const dateM = base.match(/^(\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
+  const dateKey = dateM ? normalizeDateKey(dateM[1]) : '';
+  return { dateKey, base, num };
+}
+
+function formatRecordTimeRange(data) {
+  const st = formatTime24(data && data['起始時']).text;
+  const et = formatTime24(data && data['結束時']).text;
+  if (st && et && st !== et) return `${st}–${et}`;
+  if (st) return st;
+  if (et) return `–${et}`;
+  return '';
+}
+
+function compareOptionalStr(a, b, desc = false) {
+  if (!a && !b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return desc ? b.localeCompare(a) : a.localeCompare(b);
+}
+
+function compareIndexNatural(idxA, idxB, desc = false) {
+  const pa = parseIndexSortParts(idxA);
+  const pb = parseIndexSortParts(idxB);
+  const dCmp = compareOptionalStr(pa.dateKey, pb.dateKey, desc);
+  if (dCmp !== 0) return dCmp;
+  const bCmp = desc ? pb.base.localeCompare(pa.base) : pa.base.localeCompare(pb.base);
+  if (bCmp !== 0) return bCmp;
+  return desc ? (pb.num - pa.num) : (pa.num - pb.num);
+}
+
+function sortManageRecords(records, mode = 'auto') {
+  const effMode = MANAGE_SORT_LABELS[mode] ? mode : 'auto';
+  return records.slice().sort((a, b) => {
+    const da = a.data || {}; const db = b.data || {};
+    const idxA = da['紀錄索引'] || ''; const idxB = db['紀錄索引'] || '';
+    const dateA = normalizeDateKey(da['起始日期']) || parseIndexSortParts(idxA).dateKey;
+    const dateB = normalizeDateKey(db['起始日期']) || parseIndexSortParts(idxB).dateKey;
+    const startA = extractTimeSortKey(da['起始時']); const startB = extractTimeSortKey(db['起始時']);
+    const endA = extractTimeSortKey(da['結束時']); const endB = extractTimeSortKey(db['結束時']);
+
+    if (effMode === 'index_desc') {
+      const iCmp = compareIndexNatural(idxA, idxB, true);
+      if (iCmp !== 0) return iCmp;
+      return compareOptionalStr(startA, startB, false);
+    }
+    if (effMode === 'index_asc') {
+      const iCmp = compareIndexNatural(idxA, idxB, false);
+      if (iCmp !== 0) return iCmp;
+      return compareOptionalStr(startA, startB, false);
+    }
+    if (effMode === 'date_asc_time_asc') {
+      const dCmp = compareOptionalStr(dateA, dateB, false); if (dCmp !== 0) return dCmp;
+      const tCmp = compareOptionalStr(startA, startB, false); if (tCmp !== 0) return tCmp;
+      const eCmp = compareOptionalStr(endA, endB, false); if (eCmp !== 0) return eCmp;
+      return compareIndexNatural(idxA, idxB, false);
+    }
+    if (effMode === 'date_desc_time_asc') {
+      const dCmp = compareOptionalStr(dateA, dateB, true); if (dCmp !== 0) return dCmp;
+      const tCmp = compareOptionalStr(startA, startB, false); if (tCmp !== 0) return tCmp;
+      const eCmp = compareOptionalStr(endA, endB, false); if (eCmp !== 0) return eCmp;
+      return compareIndexNatural(idxA, idxB, false);
+    }
+    const dCmp = compareOptionalStr(dateA, dateB, true); if (dCmp !== 0) return dCmp;
+    const tCmp = compareOptionalStr(startA, startB, true); if (tCmp !== 0) return tCmp;
+    const eCmp = compareOptionalStr(endA, endB, true); if (eCmp !== 0) return eCmp;
+    return compareIndexNatural(idxA, idxB, true);
+  });
+}
+
+function updateManageSortIndicator(mode) {
+  const ind = document.getElementById('manageIndexSortInd');
+  const th = document.getElementById('thSortIndex');
+  const isAsc = (mode === 'date_asc_time_asc' || mode === 'index_asc');
+  if (ind) ind.textContent = isAsc ? '↑' : '↓';
+  if (th) {
+    const lbl = MANAGE_SORT_LABELS[mode] || MANAGE_SORT_LABELS.auto;
+    th.title = state.adminUnlocked ? `${lbl}（點擊切換排序）` : lbl;
+  }
+}
+
+function onManageSortChange() {
+  const sel = document.getElementById('fltSort');
+  state.manageSortMode = (sel && MANAGE_SORT_LABELS[sel.value]) ? sel.value : 'auto';
+  renderManageTable();
+}
+
+function toggleManageIndexSort() {
+  if (!state.adminUnlocked) return;
+  const order = ['auto', 'date_desc_time_asc', 'date_asc_time_asc'];
+  const curIdx = order.indexOf(state.manageSortMode);
+  state.manageSortMode = order[(curIdx + 1) % order.length];
+  const sel = document.getElementById('fltSort');
+  if (sel) sel.value = state.manageSortMode;
+  renderManageTable();
+}
+
+function clearManageFilters() {
+  document.getElementById('fltKeyword').value = '';
+  document.getElementById('fltUnit').value = '';
+  document.getElementById('fltDate').value = '';
+  document.getElementById('fltShift').value = '';
+  state.manageSortMode = 'auto';
+  const sortSel = document.getElementById('fltSort');
+  if (sortSel) sortSel.value = 'auto';
+  renderManageTable();
+}
+
+function renderManageTable() {
+  const kw = document.getElementById('fltKeyword').value.trim().toLowerCase();
+  const unit = document.getElementById('fltUnit').value;
+  const date = document.getElementById('fltDate').value;
+  const shift = document.getElementById('fltShift').value;
+  const sortSel = document.getElementById('fltSort');
+  const sortMode = state.adminUnlocked
+    ? ((sortSel && MANAGE_SORT_LABELS[sortSel.value]) ? sortSel.value : (state.manageSortMode || 'auto'))
+    : 'auto';
+  state.manageSortMode = sortMode;
+  if (sortSel && sortSel.value !== sortMode) sortSel.value = sortMode;
+  updateManageSortIndicator(sortMode);
+
+  const hasFilter = !!(kw || unit || date || shift || (state.adminUnlocked && sortMode !== 'auto'));
+  const clrBtn = document.getElementById('btnClearFilters');
+  if (clrBtn) clrBtn.style.display = hasFilter ? '' : 'none';
+
+  updateManageCountBadges();
+  const baseList = state.records.filter(r => canViewInManage(r.data));
+
+  const filtered = baseList.filter(r => {
+    if (!state.adminUnlocked) return true;
+    const d = r.data;
+    if (unit && d['留駐單位'] !== unit) return false;
+    if (date && d['起始日期'] !== date) return false;
+    if (shift && d['班別'] !== shift) return false;
+    if (kw) {
+      const hay = HEADERS.map(h => d[h] || '').join(' ').toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+
+  const list = sortManageRecords(filtered, sortMode);
+
+  const resultBar = document.getElementById('manageResultBar');
+  if (resultBar) {
+    resultBar.innerHTML = `<span>共顯示 ${list.length} / ${state.records.length} 筆｜${esc(MANAGE_SORT_LABELS[sortMode])}</span>` +
+      (hasFilter ? `<button type="button" class="btn btn-sm btn-outline" style="min-height:26px;padding:2px 8px;font-size:11.5px;" onclick="clearManageFilters()">重置篩選</button>` : '');
+  }
+
+  const tbody = document.getElementById('manageTableBody');
+  const mobileWrap = document.getElementById('manageMobileCards');
+
+  if (!list.length) {
+    const emptyMsg = (state.adminUnlocked && hasFilter)
+      ? '查無符合條件的紀錄'
+      : (state.adminUnlocked ? '目前尚無任何紀錄' : '今天至前天暫無紀錄（更早紀錄需由管理員解鎖查看）');
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:26px;">${emptyMsg}</td></tr>`;
+    if (mobileWrap) {
+      mobileWrap.innerHTML = `<div class="rec-card-empty">${emptyMsg}${(state.adminUnlocked && hasFilter) ? '<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-outline" onclick="clearManageFilters()">清除篩選條件</button></div>' : ''}</div>`;
+    }
+    return;
+  }
+
+  tbody.innerHTML = list.map(r => {
+    const d = r.data; const idx = d['紀錄索引'];
+    const issues = detectIssues(d);
+    const hasWarn = issues.some(i => i.type === 'weekday' || i.type === 'sci');
+    const pubCanMod = isRecordModifiableByPublic(d);
+    const pubCanVis = isRecordVisibleToPublic(d);
+    const allowEdit = canEditRecord(d);
+    const allowDel = canDeleteRecord(d);
+    const readonlyForPublic = !state.adminUnlocked && !pubCanMod;
+
+    let statusBadge = '';
+    if (readonlyForPublic) statusBadge = '<span class="badge badge-readonly" title="一般模式下僅當天與昨天可編輯／刪除">僅供檢視</span>';
+    else if (state.adminUnlocked && !pubCanVis) statusBadge = '<span class="badge badge-hist" title="超過前天，僅管理模式可見與改刪">管理·歷史</span>';
+    else if (state.adminUnlocked && !pubCanMod) statusBadge = '<span class="badge badge-readonly" title="一般模式下僅供檢視，管理模式可改刪">前天·管理可改刪</span>';
+
+    const warnDot = hasWarn ? ' <span title="含格式或星期提醒" style="color:var(--amber);">●</span>' : '';
+    const shBadge = d['班別'] === '早班' ? 'badge-morning' : 'badge-night';
+    const editBtnCls = allowEdit ? 'btn btn-sm btn-outline' : 'btn btn-sm btn-outline btn-locked';
+    const editBtnAttr = allowEdit ? '' : ' aria-disabled="true" title="已超過時間，點選查看說明"';
+    const delBtnCls = allowDel ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-danger btn-locked';
+    const delBtnAttr = allowDel ? '' : ' aria-disabled="true" title="已超過時間，點選查看說明"';
+
+    return `<tr class="${readonlyForPublic ? 'row-readonly' : ''}">
+      <td class="col-rec-index"><strong>${esc(displayRecordIndex(idx))}</strong>${warnDot}${statusBadge}</td>
+      <td>${esc(d['留駐單位'])}</td>
+      <td>${esc(d['起始日期'])}（${esc(d['星期'])}）${formatRecordTimeRange(d) ? `<div class="rec-time-sub">${esc(formatRecordTimeRange(d))}</div>` : ''}</td>
+      <td><span class="badge ${shBadge}">${esc(d['班別'] || '未填')}</span></td>
+      <td>${countFilledWork(d)} 項</td>
+      <td>${countFilledSign(d)} 列</td>
+      <td><span class="badge badge-ver">v${r.version || 1}</span></td>
+      <td style="font-size:12px;color:var(--muted);">${esc(formatDateTime24(r.updatedAt) || '—')}<br>${esc(r.updatedBy || '')}</td>
+      <td>
+        <div class="action-group">
+          <button class="btn btn-sm btn-outline desktop-only admin-only" onclick="jumpToSingle('${esc(idx)}')">套印</button>
+          <button class="${editBtnCls}"${editBtnAttr} onclick="startEditRecord('${esc(idx)}')">編輯</button>
+          <button class="btn btn-sm btn-outline admin-only" onclick="openHistoryModal('${esc(idx)}')">歷程</button>
+          <button class="btn btn-sm btn-outline admin-only" onclick="duplicateAsNew('${esc(idx)}')">複製</button>
+          <button class="${delBtnCls}"${delBtnAttr} onclick="deleteRecord('${esc(idx)}')">刪除</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  if (mobileWrap) {
+    mobileWrap.innerHTML = list.map(r => {
+      const d = r.data; const idx = d['紀錄索引'];
+      const issues = detectIssues(d);
+      const hasWarn = issues.some(i => i.type === 'weekday' || i.type === 'sci');
+      const pubCanMod = isRecordModifiableByPublic(d);
+      const pubCanVis = isRecordVisibleToPublic(d);
+      const allowEdit = canEditRecord(d);
+      const allowDel = canDeleteRecord(d);
+      const readonlyForPublic = !state.adminUnlocked && !pubCanMod;
+
+      let statusBadge = '';
+      if (readonlyForPublic) statusBadge = '<span class="badge badge-readonly">僅供檢視</span>';
+      else if (state.adminUnlocked && !pubCanVis) statusBadge = '<span class="badge badge-hist">管理·歷史</span>';
+      else if (state.adminUnlocked && !pubCanMod) statusBadge = '<span class="badge badge-readonly">前天·管理可改刪</span>';
+
+      const warnPill = hasWarn ? `<span class="warn-pill">● 待提醒</span>` : '';
+      const updatedText = r.updatedAt ? `${esc(formatDateTime24(r.updatedAt))}${r.updatedBy ? ' · ' + esc(r.updatedBy) : ''}` : '—';
+      const editBtnCls = allowEdit ? 'btn btn-sm btn-soft-primary' : 'btn btn-sm btn-soft-primary btn-locked';
+      const editBtnAttr = allowEdit ? '' : ' aria-disabled="true" title="已超過時間，點選查看說明"';
+      const delBtnCls = allowDel ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-danger btn-locked';
+      const delBtnAttr = allowDel ? '' : ' aria-disabled="true" title="已超過時間，點選查看說明"';
+
+      return `<article class="rec-card${hasWarn ? ' has-warn' : ''}${readonlyForPublic ? ' is-readonly' : ''}">
+        <div class="rec-card-head">
+          <div class="rec-card-title">${esc(displayRecordIndex(idx))}${warnPill}${statusBadge}</div>
+          <div class="rec-card-badges">${warnPill}${statusBadge}</div>
+        </div>
+        <div class="rec-card-meta">
+          <div class="mc-item"><span class="mc-lbl">單位</span><span class="mc-val">${esc(d['留駐單位'] || '—')}（${esc(d['班別'] || '未填')}）</span></div>
+          <div class="mc-item"><span class="mc-lbl">日期</span><span class="mc-val">${esc(d['起始日期'] || '—')}${d['星期'] ? `（${esc(d['星期'])}）` : ''}${formatRecordTimeRange(d) ? ` ${esc(formatRecordTimeRange(d))}` : ''}</span></div>
+        </div>
+        ${(() => {
+          const workRaw = buildWorkSummaryText(d) || '無';
+          const hasWork = workRaw !== '無';
+          const lineCount = hasWork ? workRaw.split('\n').length : 0;
+          const canToggle = hasWork && (lineCount > 2 || workRaw.length > 52);
+          const isExpanded = !!state.expandedWorkCards[idx];
+          const clampCls = (canToggle && !isExpanded) ? 'rec-note-text clamped' : 'rec-note-text';
+          const toggleHtml = canToggle
+            ? `<button type="button" class="rec-note-toggle" onclick="toggleWorkNote('${esc(idx)}')">${isExpanded ? '收合' : '展開全文'}</button>`
+            : '';
+          const handoverRaw = String(d['交待或建議事項'] || '').trim() || '無';
+          return `<div class="rec-card-notes">
+            <div class="rec-note-block">
+              <div class="rec-note-head"><span class="rec-note-lbl">工作紀要</span>${toggleHtml}</div>
+              <div class="${clampCls}">${esc(workRaw)}</div>
+            </div>
+            <div class="rec-note-block">
+              <span class="rec-note-lbl">交待或建議事項</span>
+              <div class="rec-note-text">${esc(handoverRaw)}</div>
+            </div>
+          </div>`;
+        })()}
+        <div class="rec-card-updated">最後異動：${updatedText}</div>
+        <div class="rec-card-actions">
+          <button type="button" class="${editBtnCls}"${editBtnAttr} onclick="startEditRecord('${esc(idx)}')">編輯</button>
+          <button type="button" class="btn btn-sm btn-outline admin-only" onclick="openHistoryModal('${esc(idx)}')">歷程</button>
+          <button type="button" class="btn btn-sm btn-outline admin-only" onclick="duplicateAsNew('${esc(idx)}')">複製</button>
+          <button type="button" class="${delBtnCls}"${delBtnAttr} onclick="deleteRecord('${esc(idx)}')">刪除</button>
+        </div>
+      </article>`;
+    }).join('');
+  }
+}
+
+function renderGlobalAudit() {
+  const all = getAllRevisionsSorted();
+  const idxSel = document.getElementById('audIndex');
+  const prevIdx = idxSel.value;
+  const uniqueDisp = Array.from(new Set(all.map(rv => displayRecordIndex(rv.recordIndex)).filter(Boolean)));
+  idxSel.innerHTML = `<option value="">全部紀錄</option>` + uniqueDisp.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  if (prevIdx && uniqueDisp.includes(prevIdx)) idxSel.value = prevIdx;
+
+  const kw = document.getElementById('audKeyword').value.trim().toLowerCase();
+  const act = document.getElementById('audAction').value;
+  const idxFlt = idxSel.value;
+
+  const filtered = all.filter(rv => {
+    if (act && rv.action !== act) return false;
+    if (idxFlt && displayRecordIndex(rv.recordIndex) !== idxFlt) return false;
+    if (kw) {
+      const hay = `${rv.recordIndex} ${rv.summary} ${rv.operator} ${rv.timestamp} ${(rv.diffs||[]).map(d=>d.field+d.before+d.after).join(' ')}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  });
+
+  const box = document.getElementById('globalAuditContainer');
+  if (!filtered.length) {
+    box.innerHTML = `<div class="card" style="text-align:center;color:var(--muted);">尚無符合篩選條件的修改歷程。</div>`;
+    return;
+  }
+  box.innerHTML = filtered.map(rv => {
+    const exists = state.records.find(r => r.data['紀錄索引'] === rv.recordIndex);
+    const isLatest = exists && exists.version === rv.version;
+    return renderTimelineItemHTML(rv, { showRecordIndex: true, allowRestore: !!exists, isCurrentLatest: isLatest });
+  }).join('');
+}
+
+// ============ IMPORT / EXPORT ============
+function csvEscape(v) {
+  const s = String(v == null ? '' : v);
+  if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function downloadFile(filename, content, mime = 'text/csv;charset=utf-8;') {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+}
+function exportRecordsCSV() {
+  const lines = [HEADERS.map(csvEscape).join(',')];
+  state.records.forEach(r => lines.push(HEADERS.map(h => csvEscape(r.data[h] || '')).join(',')));
+  downloadFile(`留駐服務日誌_紀錄_${todayDateStr()}.csv`, '\uFEFF' + lines.join('\r\n'));
+  showToast('已匯出 70 欄紀錄 CSV', 'ok');
+}
+function exportAuditCSV() {
+  const all = getAllRevisionsSorted();
+  const lines = [REV_HEADERS.map(csvEscape).join(',')];
+  all.forEach(rv => {
+    const row = [
+      rv.revId, rv.recordIndex, rv.version, ACTION_LABEL[rv.action] || rv.action,
+      rv.timestamp, rv.operator, rv.summary,
+      JSON.stringify(rv.diffs || []), JSON.stringify(rv.snapshot || {})
+    ];
+    lines.push(row.map(csvEscape).join(','));
+  });
+  downloadFile(`留駐服務日誌_修改歷程_${todayDateStr()}.csv`, '\uFEFF' + lines.join('\r\n'));
+  showToast('已匯出 9 欄修改歷程 CSV', 'ok');
+}
+function copyRecordsTSV() {
+  const lines = [HEADERS.join('\t')];
+  state.records.forEach(r => lines.push(HEADERS.map(h => String(r.data[h] || '').replace(/\t|\r?\n/g, ' ')).join('\t')));
+  navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('已複製 TSV，可直接貼至試算表 A1', 'ok')).catch(() => showToast('複製失敗，請改用匯出 CSV', 'err'));
+}
+function exportFullBackupJSON() {
+  const payload = { exportedAt: nowStr(), schema: 'kuoyun_duty_log_v3', records: state.records, deletedAudit: state.deletedAudit };
+  downloadFile(`留駐服務日誌_完整備份_${todayDateStr()}.json`, JSON.stringify(payload, null, 2), 'application/json');
+  showToast('已匯出完整 JSON 備份（含所有修改歷程）', 'ok');
+}
+function batchSyncToCloud(jobs, titleText, onDone) {
+  if (!ensureCloudReady()) return;
+  if (!jobs.length) {
+    showToast('沒有需要寫入雲端的資料', 'warn');
+    if (onDone) onDone({ added: 0, updated: 0, failed: 0, skipped: 0 });
+    return;
+  }
+  state.batchRunning = true;
+  const titleEl = document.getElementById('batchProgressTitle');
+  const bodyEl = document.getElementById('batchProgressBody');
+  if (titleEl) titleEl.textContent = titleText || '批次寫入雲端中...';
+  openModal('batchProgressModal');
+
+  let i = 0, added = 0, updated = 0, failed = 0, skipped = 0;
+  const errors = [];
+
+  const next = () => {
+    if (i >= jobs.length) {
+      state.batchRunning = false;
+      closeModal('batchProgressModal');
+      syncFromCloud(false);
+      if (failed) {
+        showGlobalBanner('warn', `批次作業完成：新增 ${added}、覆蓋 ${updated}、略過 ${skipped}、失敗 ${failed}<br><div style="font-size:12px;margin-top:4px;">${errors.slice(0, 3).map(esc).join('<br>')}</div>`);
+      }
+      if (onDone) onDone({ added, updated, skipped, failed });
+      return;
+    }
+    const job = jobs[i];
+    if (bodyEl) {
+      bodyEl.innerHTML = `<div class="cloud-spinner"></div><div>正在處理第 <strong>${i + 1} / ${jobs.length}</strong> 筆<br><span style="font-size:12.5px;color:var(--muted);">${esc(displayRecordIndex(job.data['紀錄索引'] || ''))}</span></div>`;
+    }
+    const runner = google.script.run
+      .withSuccessHandler(res => {
+        if (res && res.ok) {
+          if (res.unchanged) skipped++;
+          else if (job.type === 'create') added++;
+          else updated++;
+        } else {
+          failed++;
+          errors.push(`${displayRecordIndex(job.data['紀錄索引'])}: ${(res && res.message) || '寫入失敗'}`);
+        }
+        i++; next();
+      })
+      .withFailureHandler(err => {
+        failed++;
+        errors.push(`${displayRecordIndex(job.data['紀錄索引'])}: ${(err && err.message) || err}`);
+        i++; next();
+      });
+
+    if (job.type === 'create') {
+      runner.apiCreateRecord({
+        data: job.data, operator: job.operator || '批次匯入', summary: job.summary || '批次匯入建立',
+        requestId: genId('IMP'), adminToken: state.adminToken || ''
+      });
+    } else {
+      runner.apiUpdateRecord({
+        recordIndex: job.data['紀錄索引'], expectedVersion: job.expectedVersion, force: false,
+        operator: job.operator || '批次匯入', action: 'IMPORT', summary: job.summary || '批次匯入覆蓋更新',
+        data: job.data, requestId: genId('IMP'), adminToken: state.adminToken || ''
+      });
+    }
+  };
+  next();
+}
+
+function importFullBackupJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!ensureCloudReady()) { event.target.value = ''; return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const obj = JSON.parse(rd.result);
+      if (!Array.isArray(obj.records)) throw new Error('JSON 格式不符');
+      const jobs = []; let skipped = 0;
+      obj.records.forEach(item => {
+        const d = Object.assign(emptyData(), item && item.data ? item.data : {});
+        const idx = (d['紀錄索引'] || '').trim();
+        if (!idx) { skipped++; return; }
+        if (state.records.some(r => r.data['紀錄索引'] === idx)) skipped++;
+        else jobs.push({ type: 'create', data: d, operator: 'JSON 還原', summary: '由 JSON 備份還原至雲端' });
+      });
+      if (!jobs.length) { showToast(`無新增筆數（已略過 ${skipped} 筆既有索引）`, 'warn'); return; }
+      if (!confirm(`將從 JSON 備份新增 ${jobs.length} 筆紀錄至雲端試算表（既有 ${skipped} 筆將略過）。確定執行？`)) return;
+      batchSyncToCloud(jobs, '正在還原 JSON 備份至雲端...', res => {
+        showToast(`還原完成：新增 ${res.added}、略過 ${skipped}、失敗 ${res.failed}`, res.failed ? 'warn' : 'ok');
+      });
+    } catch (e) { showToast('還原失敗：' + e.message, 'err'); }
+  };
+  rd.readAsText(file, 'utf-8');
+  event.target.value = '';
+}
+function openImportModal() {
+  if (!ensureCloudReady()) return;
+  document.getElementById('importText').value = '';
+  openModal('importModal');
+}
+function loadImportFile(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => { document.getElementById('importText').value = rd.result; };
+  rd.readAsText(file, 'utf-8');
+  event.target.value = '';
+}
+function parseDelimited(text, delim) {
+  const rows = []; let row = [], field = '', inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQ) {
+      if (ch === '"' && text[i+1] === '"') { field += '"'; i++; }
+      else if (ch === '"') inQ = false;
+      else field += ch;
+    } else {
+      if (ch === '"') inQ = true;
+      else if (ch === delim) { row.push(field); field = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i+1] === '\n') i++;
+        row.push(field); rows.push(row); row = []; field = '';
+      } else field += ch;
+    }
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+function executeImportText() {
+  if (!ensureCloudReady()) return;
+  const raw = document.getElementById('importText').value.replace(/^\uFEFF/, '');
+  if (!raw.trim()) { showToast('請先貼上或載入匯入文字', 'warn'); return; }
+  const delim = raw.indexOf('\t') >= 0 ? '\t' : ',';
+  const rows = parseDelimited(raw, delim);
+  if (!rows.length) { showToast('解析結果為空', 'warn'); return; }
+  let startRow = 0; let colMap = HEADERS;
+  if (rows[0][0] === '紀錄索引' || rows[0].includes('留駐單位')) { colMap = rows[0]; startRow = 1; }
+  const mode = document.getElementById('importMode').value;
+  const jobs = []; let preSkipped = 0;
+  for (let i = startRow; i < rows.length; i++) {
+    const data = emptyData();
+    colMap.forEach((h, ci) => { if (HEADERS.includes(h)) data[h] = rows[i][ci] || ''; });
+    if (!data['紀錄索引']) data['紀錄索引'] = nextIndexFor(data['起始日期'] || todayDateStr(), data['留駐單位'] || '平鎮文化');
+    const existing = state.records.find(r => r.data['紀錄索引'] === data['紀錄索引']);
+    if (existing) {
+      if (mode === 'skip') { preSkipped++; continue; }
+      const diffs = computeDiffs(existing.data, data);
+      if (diffs.length) jobs.push({ type: 'update', data, expectedVersion: existing.version || 1, operator: '批次匯入', summary: 'CSV/TSV 匯入覆蓋更新' });
+      else preSkipped++;
+    } else {
+      jobs.push({ type: 'create', data, operator: '批次匯入', summary: '由 CSV/TSV 匯入建立' });
+    }
+  }
+  closeModal('importModal');
+  if (!jobs.length) { showToast(`沒有需寫入的異動（略過 ${preSkipped} 筆）`, 'warn'); return; }
+  batchSyncToCloud(jobs, '正在匯入 CSV/TSV 至雲端...', res => {
+    showToast(`匯入完成：新增 ${res.added}、覆蓋 ${res.updated}、略過 ${preSkipped + res.skipped}、失敗 ${res.failed}`, res.failed ? 'warn' : 'ok');
+  });
+}
+
+function loadSampleDemo() {
+  if (!ensureCloudReady()) return;
+  const samples = [
+    Object.assign(emptyData(), {
+      '紀錄索引': '2026-12-24 中壢文化 (#1)', '留駐單位': '中壢文化', '起始日期': '2026-12-24', '起始時': '07:00', '結束日期': '2026-12-24', '結束時': '19:00',
+      '星期': '四', '天氣': '晴',
+      '項次1時間': '07:00', '項次1紀要': '早班接哨，清點裝備與監控畫面正常',
+      '項次2時間': '10:30', '項次2紀要': '地下室 B1～B3 巡場，車格秩序良好',
+      '項次3時間': '14:15', '項次3紀要': '協助民眾處理繳費機找零異常，已完成排除',
+      '警棍': '1', 'S腰帶': '1', '指揮棒': '2', '交通指揮服': '2', '手電筒': '2', '手機': '1', '電擊棒': '1',
+      '交待或建議事項': 'B2 照明燈管一盞閃爍，已通知機電廠商檢修。',
+      '簽到1姓名': '王大明', '簽到1時間': '07:00', '簽退1姓名': '王大明', '簽退1時間': '19:00',
+      '組長': '林組長', '填表人': '王大明', '班別': '早班'
+    }),
+    Object.assign(emptyData(), {
+      '紀錄索引': '2026-12-24 中壢文化 (#2)', '留駐單位': '中壢文化', '起始日期': '2026-12-24', '起始時': '19:00', '結束日期': '2026-12-25', '結束時': '07:00',
+      '星期': '四', '天氣': '多雲',
+      '項次1時間': '19:00', '項次1紀要': '晚班交接，確認廠商明日進場檢修 B2 燈具',
+      '項次2時間': '23:00', '項次2紀要': '夜間鎖閉側門並執行全場巡檢，無異常',
+      '警棍': '1', 'S腰帶': '1', '指揮棒': '2', '交通指揮服': '2', '手電筒': '2', '手機': '1', '電擊棒': '1',
+      '交待或建議事項': '夜間無異常事件，請早班追蹤機電報修進度。',
+      '簽到1姓名': '陳小華', '簽到1時間': '19:00', '簽退1姓名': '陳小華', '簽退1時間': '07:00',
+      '組長': '林組長', '填表人': '陳小華', '班別': '晚班'
+    })
+  ];
+  const jobs = samples
+    .filter(s => !state.records.some(r => r.data['紀錄索引'] === s['紀錄索引']))
+    .map(s => ({ type: 'create', data: s, operator: '示範範例', summary: '新增中壢文化早晚班示範範例' }));
+  if (!jobs.length) { showToast('中壢文化範例已存在雲端試算表', 'warn'); return; }
+  if (!confirm(`將直接新增 ${jobs.length} 筆「中壢文化」示範紀錄至雲端試算表，確定執行？`)) return;
+  batchSyncToCloud(jobs, '正在寫入示範範例至雲端...', res => {
+    showToast(`已寫入 ${res.added} 筆示範範例至雲端`, res.failed ? 'warn' : 'ok');
+  });
+}
+
+// ============ CLOUD-ONLY GATE & SYNC ============
+function showCloudLock(mode, title, msg, detailHtml = '') {
+  document.body.classList.add('cloud-locked');
+  const visual = document.getElementById('cloudLockVisual');
+  const tEl = document.getElementById('cloudLockTitle');
+  const mEl = document.getElementById('cloudLockMsg');
+  const dEl = document.getElementById('cloudLockDetail');
+  const aEl = document.getElementById('cloudLockActions');
+
+  if (tEl) tEl.textContent = title;
+  if (mEl) mEl.textContent = msg;
+
+  if (mode === 'connecting') {
+    if (visual) visual.innerHTML = '<div class="cloud-spinner"></div>';
+    if (dEl) { dEl.style.display = 'none'; dEl.innerHTML = ''; }
+    if (aEl) { aEl.style.display = 'none'; aEl.innerHTML = ''; }
+    setConnPill('cloud', '連線中'); return;
+  }
+  if (mode === 'not_gas') {
+    if (visual) visual.innerHTML = '<div class="cloud-lock-icon warn">!</div>';
+    if (dEl) {
+      dEl.style.display = 'block';
+      dEl.innerHTML = '偵測目前環境非 Google Apps Script 正式網頁應用程式網址。本系統已停用單機離線操作，請改用管理員提供的 <code>/exec</code> 網址開啟。';
+    }
+    if (aEl) { aEl.style.display = 'none'; aEl.innerHTML = ''; }
+    setConnPill('err', '未連線'); return;
+  }
+  if (mode === 'offline') {
+    if (visual) visual.innerHTML = '<div class="cloud-lock-icon warn">!</div>';
+    if (dEl) {
+      if (detailHtml) { dEl.style.display = 'block'; dEl.innerHTML = detailHtml; }
+      else { dEl.style.display = 'none'; dEl.innerHTML = ''; }
+    }
+    if (aEl) { aEl.style.display = 'flex'; aEl.innerHTML = '<button type="button" class="btn btn-primary" onclick="syncFromCloud(true)">重新連線</button>'; }
+    setConnPill('err', '已斷線'); return;
+  }
+
+  if (visual) visual.innerHTML = '<div class="cloud-lock-icon err">✕</div>';
+  if (dEl) { dEl.style.display = detailHtml ? 'block' : 'none'; dEl.innerHTML = detailHtml || ''; }
+  if (aEl) {
+    aEl.style.display = 'flex';
+    aEl.innerHTML =
+      '<button type="button" class="btn btn-primary" onclick="syncFromCloud(true)">重新連線</button>' +
+      (IS_GAS ? '<button type="button" class="btn btn-outline" onclick="testCloudConnection(true)">診斷連線（apiPing）</button>' : '');
+  }
+  setConnPill('err', '未連線');
+}
+
+function hideCloudLock() { document.body.classList.remove('cloud-locked'); }
+
+function ensureCloudReady() {
+  if (!IS_GAS) {
+    state.cloudReady = false;
+    showCloudLock('not_gas', '需要透過雲端網址開啟', '本系統已取消單機離線模式，必須透過 Google Apps Script 正式網址（/exec）開啟並保持網路連線才能使用。');
+    return false;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    state.cloudReady = false;
+    showCloudLock('offline', '目前無網路連線', '本系統已取消單機離線模式，請開啟 Wi-Fi 或行動網路後再操作。');
+    return false;
+  }
+  if (!state.cloudReady) {
+    showCloudLock('error', '尚未連線至雲端', '必須先完成雲端連線驗證才能使用本系統。');
+    return false;
+  }
+  return true;
+}
+
+function testCloudConnection(fromLockScreen = false) {
+  const showPing = (type, innerHtml) => {
+    if (fromLockScreen || document.body.classList.contains('cloud-locked')) {
+      const dEl = document.getElementById('cloudLockDetail');
+      if (dEl) { dEl.style.display = 'block'; dEl.innerHTML = innerHtml; }
+      return;
+    }
+    const adminBox = document.getElementById('adminPingBox');
+    if (adminBox && state.adminUnlocked) {
+      adminBox.style.display = 'block';
+      adminBox.innerHTML = `<div class="alert alert-${type}" style="margin-bottom:0;">${innerHtml}</div>`;
+    }
+    if (!state.adminUnlocked && !fromLockScreen) showGlobalBanner(type, innerHtml);
+  };
+  if (!IS_GAS) { showPing('info', '目前非 Google Apps Script 雲端環境，無法連線測試。'); return; }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) { showPing('danger', '裝置目前無網路連線，請開啟 Wi-Fi 或行動網路後再測試。'); return; }
+  showPing('info', '正在測試雲端連線（呼叫 <code>apiPing</code>）...');
+  let done = false;
+  const t = setTimeout(() => {
+    if (done) return; done = true;
+    setConnPill('err', '未連線');
+    showPing('danger', '<strong>連線測試逾時（15 秒無回應）：</strong>請確認網路狀況，或改用無痕視窗登入單一 Google 帳號開啟。');
+  }, 15000);
+  try {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (done) return; done = true; clearTimeout(t);
+        if (!res || !res.ok) {
+          setConnPill('err', '未連線');
+          showPing('danger', formatGasErrorHint((res && res.message) || 'apiPing 回傳異常')); return;
+        }
+        setConnPill('cloud', state.cloudReady ? '雲端' : '連線中');
+        showPing('success', `<div>
+          <strong>連線成功（後端 v${esc(res.backendVersion || '?')}）</strong>｜${esc(formatDateTime24(res.serverTime || ''))}<br>
+          試算表：<code>${esc(res.spreadsheetName)}</code><br>
+          「手機填寫與紀錄」：${res.hasRecordsSheet ? '✅ 存在（' + res.recordsDataRows + ' 筆）' : '❌ 找不到'}<br>
+          「修改歷程」：${res.hasRevisionsSheet ? '✅ 存在（' + res.revisionsDataRows + ' 筆，橫向 A1:I1：' + (res.revHeaderHorizontal ? '✅ 正常' : '⚠️ 待修正') + '）' : '❌ 找不到'}<br>管理密碼（ScriptProperties）：${res.adminPasswordConfigured ? '✅ 已設定 ADMIN_PASSWORD' : '⚠️ 尚未設定（請執行 initAdminPassword）'}<br>伺服器日期（台灣）：${esc(res.serverToday || '—')}（一般模式顯示今天～前天，僅今天／昨天可改刪；管理模式不限日期且刪除無限制）
+        </div>`);
+      })
+      .withFailureHandler(err => {
+        if (done) return; done = true; clearTimeout(t);
+        setConnPill('err', '未連線');
+        showPing('danger', formatGasErrorHint(err && err.message ? err.message : err));
+      })
+      .apiPing();
+  } catch (e) {
+    done = true; clearTimeout(t);
+    showPing('danger', formatGasErrorHint(e.message));
+  }
+}
+
+function syncFromCloud(showLockWhileSync = false) {
+  if (!IS_GAS) {
+    state.cloudReady = false;
+    showCloudLock('not_gas', '需要透過雲端網址開啟', '本系統已取消單機離線模式，必須透過 Google Apps Script 網頁應用程式網址（/exec）開啟並保持網路連線才能使用。');
+    return;
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    state.cloudReady = false;
+    showCloudLock('offline', '目前無網路連線', '本系統已取消單機離線模式，請開啟 Wi-Fi 或行動網路後再點選「重新連線」。');
+    return;
+  }
+  if (showLockWhileSync || !state.cloudReady) {
+    showCloudLock('connecting', '正在連線雲端...', '正在驗證網路並讀取 Google 試算表資料，請稍候。');
+  } else {
+    setConnPill('cloud', '同步中');
+  }
+
+  let finished = false;
+  const syncTimer = setTimeout(() => {
+    if (finished) return; finished = true;
+    state.cloudReady = false;
+    showCloudLock('error', '雲端連線逾時', '超過 20 秒未收到伺服器回應，請確認網路連線後重試。', '常見原因：① 網路訊號不穩；② 多個 Google 帳號登入衝突（建議無痕視窗開啟）；③ 後端未更新為新版本。');
+  }, 20000);
+
+  try {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (finished) return; finished = true; clearTimeout(syncTimer);
+        if (!res || !res.ok) {
+          state.cloudReady = false;
+          showCloudLock('error', '無法讀取雲端資料', '必須連線成功才能進入系統。', formatGasErrorHint((res && res.message) || '讀取雲端資料失敗'));
+          return;
+        }
+        state.cloudReady = true;
+        if (res.serverToday) state.serverToday = res.serverToday;
+        if (res.publicVisibleMaxDays !== undefined) state.publicVisibleMaxDays = Number(res.publicVisibleMaxDays);
+        if (res.publicModifyMaxDays !== undefined) {
+          state.publicModifyMaxDays = Number(res.publicModifyMaxDays);
+          state.editMaxDays = state.publicModifyMaxDays;
+          state.deleteMaxDays = state.publicModifyMaxDays;
+        } else {
+          if (res.editMaxDays !== undefined) state.editMaxDays = Number(res.editMaxDays);
+          if (res.deleteMaxDays !== undefined) state.deleteMaxDays = Number(res.deleteMaxDays);
+        }
+        clearGlobalBanner(); hideCloudLock(); setConnPill('cloud', '雲端');
+        state.records = (res.records || []).map(r => ({
+          data: Object.assign(emptyData(), r.data),
+          version: r.version || 1,
+          updatedAt: r.updatedAt || '',
+          updatedBy: r.updatedBy || '',
+          revisions: r.revisions || []
+        }));
+        refreshUnitSelectors(); refreshSingleDropdown(true); renderSingleSheet(); onMergeFilterChange(true); renderKPIs();
+        if (state.adminUnlocked && res.adminValid === false) lockAdminMode(true);
+        renderManageTable();
+        if (state.adminUnlocked && res.adminValid) fetchAdminRevisions();
+        ensureValidTabForViewport(true);
+        showToast(`雲端同步完成（${state.records.length} 筆）`, 'ok');
+      })
+      .withFailureHandler(err => {
+        if (finished) return; finished = true; clearTimeout(syncTimer);
+        state.cloudReady = false;
+        showCloudLock('error', '雲端連線失敗', '必須連線成功才能進入系統。', formatGasErrorHint(err && err.message ? err.message : err));
+      })
+      .apiGetInitialData({ adminToken: state.adminToken || '' });
+  } catch (e) {
+    finished = true; clearTimeout(syncTimer);
+    state.cloudReady = false;
+    showCloudLock('error', '雲端呼叫異常', '必須連線成功才能進入系統。', formatGasErrorHint(e.message));
+  }
+}
+
+// ============ BOOT ============
+(function boot() {
+  initFormWidgets();
+  updateCancelEditBtn();
+  ensureValidTabForViewport(true);
+
+  if (window.matchMedia) {
+    const mq = window.matchMedia(MOBILE_MEDIA_QUERY);
+    const onMqChange = () => ensureValidTabForViewport(true);
+    if (mq.addEventListener) mq.addEventListener('change', onMqChange);
+    else if (mq.addListener) mq.addListener(onMqChange);
+  }
+  window.addEventListener('resize', () => ensureValidTabForViewport(true));
+
+  window.addEventListener('offline', () => {
+    state.cloudReady = false;
+    showCloudLock('offline', '網路已中斷', '偵測到裝置已離線，本系統必須保持網路與雲端連線才能使用。恢復網路後將自動嘗試重新連線。');
+  });
+  window.addEventListener('online', () => {
+    if (!state.cloudReady) syncFromCloud(true);
+  });
+
+  if (IS_GAS) {
+    document.getElementById('btnCloudRefresh').style.display = '';
+  }
+  syncFromCloud(true);
+})();
+</script>
+</body>
+</html>
