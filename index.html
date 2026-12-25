@@ -11,8 +11,10 @@
 // =========================================================================
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwCrIRsdg3sKlvzNQNAVURXBNHSRJVoCnKqbd8q7DTg-LMjH3SkLp7zjTlZ09a9jm5R/exec";
 
+let IS_GITHUB_PAGES_MODE = false;
 (function initGasFetchPolyfill() {
   if (typeof window.google !== "undefined" && window.google.script && window.google.script.run) return;
+  IS_GITHUB_PAGES_MODE = true;
   function makeRunner(st) {
     const cur = { ok: (st && st.ok) || null, fail: (st && st.fail) || null, userObj: st ? st.userObj : undefined };
     return new Proxy({}, {
@@ -585,6 +587,18 @@ function mapParkingPayload(payload, isOther) {
 function fetchViewData(view) {
   return new Promise((resolve, reject) => {
     if (view === "salary") return resolve({ loaded: true });
+    if (view === "dutylog" && IS_GITHUB_PAGES_MODE) {
+      fetch("dutylog.html", { cache: "no-cache" })
+        .then(res => { if (!res.ok) throw new Error("HTTP " + res.status); return res.text(); })
+        .then(html => { dataCache.dutylog = { loaded: true, html: String(html || "") }; resolve(dataCache.dutylog); })
+        .catch(() => {
+          google.script.run
+            .withSuccessHandler(payload => { dataCache.dutylog = { loaded: true, html: String(payload || "") }; resolve(dataCache.dutylog); })
+            .withFailureHandler(reject)
+            .getDutyLogHtml();
+        });
+      return;
+    }
     const runner = google.script.run.withSuccessHandler(payload => {
       const updatedAt = getNowTimeStr();
       if (view === "sites") dataCache.sites = { loaded: true, items: mapSitesPayload(payload), updatedAt };
