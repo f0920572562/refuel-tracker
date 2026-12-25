@@ -55,23 +55,21 @@
     display: flex; flex-direction: column; gap: 10px;
   }
   .brand-row {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
   }
   .brand-title {
-    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    display: flex; align-items: center; gap: 8px; min-width: 0;
   }
   .btn-portal-back {
     display: none;
     align-items: center; gap: 4px;
-    padding: 3px 10px; border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.32);
-    background: rgba(255,255,255,0.14);
-    color: #fff; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,0.14); color: #fff; border: 0;
+    padding: 7px 11px; border-radius: 999px; font-size: 13px; font-weight: 600;
     cursor: pointer; white-space: nowrap;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background 0.15s;
   }
   .btn-portal-back:hover {
-    background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.5);
+    background: rgba(255,255,255,0.22);
   }
   .btn-portal-back.show { display: inline-flex; }
   .brand-badge {
@@ -80,10 +78,10 @@
     display: flex; align-items: center; justify-content: center;
     font-weight: 800; font-size: 16px; letter-spacing: 1px; flex-shrink: 0;
   }
-  .brand-title h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.4px; }
+  .brand-title h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.4px; white-space: nowrap; }
   .brand-title p { margin: 1px 0 0; font-size: 12px; color: rgba(255,255,255,0.78); }
   .header-status {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
   }
   .mode-pill {
     display: inline-flex; align-items: center; gap: 6px;
@@ -896,7 +894,7 @@
     <div class="brand-row">
       <div class="brand-title">
         <button id="btnPortalBack" type="button" class="btn-portal-back" onclick="goPortalHome()">← 返回站點首頁</button>
-        <h1>留駐服務日誌系統</h1>
+        <h1>工作日誌</h1>
       </div>
       <div class="header-status">
         <span id="connPill" class="mode-pill"><span class="dot"></span><span id="connText">連線中</span></span>
