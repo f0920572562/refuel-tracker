@@ -1,238 +1,872 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>加油記錄小幫手</title>
-  <style>
-    :root { --bg:#f3f5f8; --card:#fff; --primary:#1a73e8; --primary-dark:#1557b0; --text:#202124; --muted:#5f6368; --border:#e0e4ea; }
-    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif; background:var(--bg); color:var(--text); padding-bottom:32px; }
-    .app { max-width:480px; margin:0 auto; padding:16px; }
-    h1 { font-size:22px; margin:0 0 14px 2px; }
-    .stats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
-    .stat-card { background:var(--card); border-radius:14px; padding:12px 8px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.05); }
-    .stat-label { font-size:11px; color:var(--muted); margin-bottom:4px; }
-    .stat-value { font-size:16px; font-weight:700; }
-    .card { background:var(--card); border-radius:16px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,.05); margin-bottom:18px; }
-    .form-group { margin-bottom:14px; }
-    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-    label { display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px; }
-    .input-wrap { position:relative; display:flex; align-items:center; }
-    input { width:100%; padding:12px; font-size:16px; border:1.5px solid var(--border); border-radius:12px; background:#fafbfc; outline:none; }
-    input:focus { border-color:var(--primary); background:#fff; }
-    .now-btn { position:absolute; right:8px; background:#e8f0fe; color:var(--primary); border:none; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; }
-    .live-preview { background:#f0f6ff; border-radius:12px; padding:10px 14px; margin-bottom:14px; display:none; justify-content:space-between; font-size:13px; color:var(--primary-dark); font-weight:600; }
-    .btn-primary { width:100%; padding:14px; background:var(--primary); color:#fff; border:none; border-radius:12px; font-size:16px; font-weight:700; cursor:pointer; }
-    .btn-primary:disabled { background:#9aa0a6; }
-    .record-item { background:var(--card); border-radius:14px; padding:14px; margin-bottom:10px; box-shadow:0 2px 6px rgba(0,0,0,.04); }
-    .record-top { display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-bottom:6px; }
-    .record-main { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
-    .record-amount { font-size:19px; font-weight:800; }
-    .record-liters { font-size:15px; font-weight:600; color:var(--primary); }
-    .badge { display:inline-block; background:#f1f3f4; padding:3px 8px; border-radius:6px; font-size:12px; margin-right:6px; }
-    .badge.good { background:#e6f4ea; color:#137333; }
-    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#202124; color:#fff; padding:10px 18px; border-radius:24px; font-size:14px; display:none; z-index:100; white-space:nowrap; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>站點快捷首頁</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// =========================================================================
+// GitHub Pages ⇄ Google Apps Script API 連線設定（唯一需要填入網址的地方）
+// =========================================================================
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwCrIRsdg3sKlvzNQNAVURXBNHSRJVoCnKqbd8q7DTg-LMjH3SkLp7zjTlZ09a9jm5R/exec";
+
+(function initGasFetchPolyfill() {
+  if (typeof window.google !== "undefined" && window.google.script && window.google.script.run) return;
+  function makeRunner(st) {
+    const cur = { ok: (st && st.ok) || null, fail: (st && st.fail) || null, userObj: st ? st.userObj : undefined };
+    return new Proxy({}, {
+      get: function(_, prop) {
+        if (prop === "withSuccessHandler") return fn => makeRunner({ ok: fn, fail: cur.fail, userObj: cur.userObj });
+        if (prop === "withFailureHandler") return fn => makeRunner({ ok: cur.ok, fail: fn, userObj: cur.userObj });
+        if (prop === "withUserObject") return obj => makeRunner({ ok: cur.ok, fail: cur.fail, userObj: obj });
+        if (typeof prop !== "string") return undefined;
+        return function() {
+          const args = Array.prototype.slice.call(arguments).map(a => a === undefined ? null : a);
+          fetch(GAS_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ method: prop, args: args }),
+            redirect: "follow"
+          })
+          .then(res => {
+            if (!res.ok) throw new Error("HTTP " + res.status + " " + res.statusText);
+            return res.json();
+          })
+          .then(payload => {
+            if (payload && payload.ok === true && "data" in payload) {
+              if (typeof cur.ok === "function") cur.ok(payload.data, cur.userObj);
+            } else {
+              const msg = (payload && (payload.message || payload.error)) ? (payload.message || payload.error) : "API 回傳格式異常";
+              if (typeof cur.fail === "function") cur.fail(new Error(msg), cur.userObj);
+            }
+          })
+          .catch(err => { if (typeof cur.fail === "function") cur.fail(err, cur.userObj); });
+        };
+      }
+    });
+  }
+  window.google = { script: { run: makeRunner(null) } };
+})();
+</script>
+<style>
+  :root {
+    --primary: #1a56db; --primary-light: #ebf2ff;
+    --accent: #0f766e; --accent-light: #f0fdfa;
+    --warn: #b45309; --warn-light: #fef3c7;
+    --full: #b91c1c; --full-light: #fee2e2; --full-border: #fecaca;
+    --avail: #047857; --avail-light: #d1fae5; --avail-border: #a7f3d0;
+    --announce-bg: #fffbeb; --announce-border: #fcd34d; --announce-text: #78350f;
+    --note-bg: #f8fafc; --note-border: #cbd5e1;
+    --bg: #f3f5f8; --card: #ffffff;
+    --text: #111827; --text-sub: #4b5563; --text-muted: #6b7280;
+    --border: #e5e7eb; --radius: 14px; --shadow: 0 2px 8px rgba(17,24,39,0.06);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 0 0 40px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+
+  .page-loader { position: fixed; inset: 0; z-index: 9999; background: rgba(243,245,248,0.88); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 1; transition: opacity 0.18s ease; }
+  .page-loader.is-hidden { opacity: 0; pointer-events: none; }
+  .loader-box { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 22px 28px; box-shadow: 0 10px 28px rgba(17,24,39,0.12); display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 170px; }
+  .loader-spinner { width: 34px; height: 34px; border: 3.5px solid var(--primary-light); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.75s linear infinite; }
+  .loader-text { font-size: 14px; font-weight: 600; color: var(--text); letter-spacing: 0.3px; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  .header { position: sticky; top: 0; z-index: 50; background: linear-gradient(135deg, #1e3a8a 0%, #1a56db 100%); color: #fff; padding: 16px 16px 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.12); }
+  .header-inner, .controls-inner, .sync-bar-inner, .container { max-width: 600px; margin: 0 auto; width: 100%; }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  body.view-salary .header-top { margin-bottom: 0; }
+  .header h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0.5px; }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .count-badge { font-size: 12px; background: rgba(255,255,255,0.2); padding: 3px 10px; border-radius: 999px; font-weight: 500; }
+  .refresh-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .refresh-btn.spinning { animation: spin 0.8s linear infinite; }
+
+  .search-wrap { position: relative; }
+  .search-input { width: 100%; padding: 10px 36px 10px 38px; border: none; border-radius: 10px; font-size: 15px; background: #fff; color: var(--text); outline: none; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 16px; pointer-events: none; }
+  .clear-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: #e5e7eb; color: #374151; border: none; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+
+  .sync-bar { font-size: 12px; padding: 6px 16px; background: #eff6ff; color: #1e40af; border-bottom: 1px solid #dbeafe; }
+  .sync-bar-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .sync-bar.warn { background: var(--warn-light); color: var(--warn); border-bottom-color: #fde68a; }
+  .sync-bar.ok { background: #ecfdf5; color: #065f46; border-bottom-color: #a7f3d0; }
+  .mode-badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: rgba(26,86,219,0.12); color: var(--primary); font-weight: 600; }
+
+  .controls { background: #fff; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .nav-row:last-child, .nav-row.no-bottom { margin-bottom: 0; }
+  .nav-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .back-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; border: 1px solid #bfdbfe; background: var(--primary-light); color: var(--primary); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .current-view-title { font-size: 16px; font-weight: 700; color: var(--text); }
+  .current-view-sub { font-size: 12px; color: var(--text-muted); }
+  .scope-link-btn { background: none; border: none; padding: 0; color: var(--primary); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+  .chip-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .chip-row::-webkit-scrollbar, .feature-chips::-webkit-scrollbar { display: none; }
+  .chip-row:empty { display: none; padding-bottom: 0; }
+  .chip { flex: 0 0 auto; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; border: 1px solid var(--border); background: #fff; color: var(--text-sub); cursor: pointer; }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .sub-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
+  .chip-row:empty + .sub-controls { margin-top: 0; }
+  .feature-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .f-chip { flex: 0 0 auto; padding: 4px 10px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); background: #f9fafb; color: var(--text-sub); cursor: pointer; }
+  .f-chip.active { background: var(--accent-light); color: var(--accent); border-color: #99f6e4; font-weight: 600; }
+  .f-chip.f-avail.active { background: var(--avail-light); color: var(--avail); border-color: var(--avail-border); }
+  .sort-select { flex: 0 0 auto; font-size: 12px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text); }
+
+  @media (min-width: 640px) {
+    .chip-row { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
+    .sub-controls { flex-wrap: wrap; margin-top: 12px; }
+    .feature-chips { flex-wrap: wrap; overflow-x: visible; flex: 1 1 auto; min-width: 0; }
+    .sort-select { margin-left: auto; }
+  }
+
+  .container { padding: 14px 14px 0; }
+  .view-fade { animation: viewFadeIn 0.18s ease-out; }
+  @keyframes viewFadeIn { from { opacity: 0.35; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Embedded iframe views (dutylog & checkin) */
+  body.view-dutylog, body.view-checkin { padding-bottom: 0 !important; overflow: hidden; background: #f3f6fa; }
+  body.view-dutylog .header, body.view-dutylog .sync-bar,
+  body.view-checkin .header, body.view-checkin .sync-bar { display: none !important; }
+  body.view-dutylog .controls, body.view-checkin .controls { position: sticky; top: 0; z-index: 60; padding: 6px 12px; background: #fff; border-bottom: 1px solid #dbe3ec; }
+  body.view-dutylog .controls-inner, body.view-checkin .controls-inner { max-width: 1220px !important; }
+  .container.embed-scope { max-width: none !important; padding: 0 !important; margin: 0 !important; width: 100%; }
+  .embed-iframe { width: 100%; height: calc(100vh - 44px); height: calc(100dvh - 44px); border: 0; display: block; background: #f3f6fa; }
+
+  /* Sites & Rates & Other */
+  .banner-area { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .banner-card { background: var(--announce-bg); border: 1px solid var(--announce-border); border-left: 4px solid #d97706; border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+  .banner-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .banner-title { font-size: 15px; font-weight: 700; color: var(--announce-text); }
+  .announce-content { display: flex; flex-direction: column; gap: 10px; }
+  .announce-para { display: flex; flex-direction: column; gap: 3px; }
+  .announce-line { font-size: 13px; line-height: 1.55; color: var(--text); word-break: break-word; }
+  .site-grid { display: flex; flex-direction: column; gap: 10px; }
+  .site-card { display: flex; flex-direction: column; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid rgba(229,231,235,0.85); overflow: hidden; }
+  .site-card-main { display: flex; align-items: center; gap: 12px; padding: 14px; text-decoration: none; color: inherit; }
+  .site-icon { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 21px; }
+  .site-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .site-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .site-name { font-size: 16px; font-weight: 700; color: var(--text); }
+  .cat-tag { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 5px; background: var(--accent-light); color: var(--accent); }
+  .site-desc { font-size: 13px; color: var(--text-sub); }
+  .site-url { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .site-url.internal { color: var(--primary); font-weight: 500; }
+  .site-actions { display: flex; align-items: center; gap: 6px; }
+  .copy-mini-btn { border: 1px solid var(--border); background: #f9fafb; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
+  .go-arrow { font-size: 18px; color: var(--primary); font-weight: 700; }
+  .site-announce { margin: 0 14px 14px; padding: 10px 12px; background: var(--note-bg); border: 1px solid var(--note-border); border-left: 3px solid var(--primary); border-radius: 8px; }
+  .site-announce-label { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 5px; }
+
+  .city-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 480px) { .city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .city-card { background: var(--card); border-radius: var(--radius); padding: 15px; box-shadow: var(--shadow); border: 1px solid var(--border); cursor: pointer; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .city-card-top { display: flex; justify-content: space-between; align-items: center; }
+  .city-name { font-size: 19px; font-weight: 700; }
+  .city-count-pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--primary-light); color: var(--primary); }
+  .city-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f9fafb; padding: 9px 11px; border-radius: 10px; }
+  .city-stat-label { font-size: 11px; color: var(--text-muted); }
+  .city-stat-val { font-size: 13px; font-weight: 700; }
+  .city-card-foot { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--primary); }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 15px; margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid var(--border); cursor: pointer; }
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; }
+  .card-title-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tag-group { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .area-tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--primary-light); color: var(--primary); }
+  .area-tag.sub { background: #f1f5f9; color: var(--text-sub); }
+  .area-tag.warn { background: var(--warn-light); color: var(--warn); }
+  .lot-name { font-size: 17px; font-weight: 700; }
+  .detail-hint { font-size: 12px; color: var(--primary); font-weight: 500; }
+  .detail-hint-desktop { display: none; }
+  .rate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f9fafb; padding: 10px 12px; border-radius: 10px; }
+  .rate-box-label { font-size: 11px; color: var(--text-muted); }
+  .rate-box-val { font-size: 15px; font-weight: 700; }
+  .rate-box-val.month-val { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+  .status-pill { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+  .status-pill.full { background: var(--full-light); color: var(--full); border: 1px solid var(--full-border); }
+  .status-pill.available { background: var(--avail-light); color: var(--avail); border: 1px solid var(--avail-border); }
+  .status-text.full { color: var(--full); font-weight: 700; }
+  .status-text.available { color: var(--avail); font-weight: 700; }
+  .rate-box-sub { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .mini-tag { font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--accent-light); color: var(--accent); }
+  .mini-tag.warn { background: var(--warn-light); color: var(--warn); }
+  .mini-tag.info { background: var(--primary-light); color: var(--primary); }
+  .card-notes { margin-top: 9px; padding: 8px 10px; background: var(--note-bg); border-left: 3px solid var(--primary); border-radius: 6px; display: flex; flex-direction: column; gap: 3px; }
+  .card-note-line { font-size: 12px; color: var(--text-sub); }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
+  .empty-action-btn { margin-top: 12px; padding: 8px 16px; border-radius: 999px; border: 1px solid #bfdbfe; background: var(--primary-light); color: var(--primary); font-weight: 600; cursor: pointer; }
+
+  body.desktop-chrome .header-inner, body.desktop-chrome .controls-inner, body.desktop-chrome .sync-bar-inner, body.desktop-chrome .container { max-width: 1260px; }
+  body.desktop-chrome.view-salary .container { max-width: 640px; }
+  body.desktop-chrome .site-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  body.desktop-chrome .city-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  body.desktop-chrome .card { display: grid; grid-template-columns: 175px minmax(340px, 1.12fr) minmax(260px, 1.2fr) 68px; align-items: center; gap: 16px; }
+  body.desktop-chrome .card-header { margin-bottom: 0; flex-direction: column; align-items: flex-start; }
+  body.desktop-chrome .card-header .detail-hint { display: none; }
+  body.desktop-chrome .detail-hint-desktop { display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--primary); background: var(--primary-light); padding: 7px 10px; border-radius: 8px; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(17,24,39,0.55); z-index: 100; display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal-sheet { background: #fff; width: 100%; max-width: 560px; max-height: 85vh; border-radius: 16px; overflow-y: auto; padding: 18px 20px 26px; }
+  .sheet-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .sheet-title { font-size: 19px; font-weight: 700; margin: 0; }
+  .close-btn { background: #f3f4f6; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .section-title { font-size: 13px; font-weight: 700; color: var(--text-sub); margin: 14px 0 8px; }
+  .detail-table { width: 100%; border-collapse: collapse; font-size: 14px; background: #f9fafb; border-radius: 10px; }
+  .detail-table td { padding: 9px 12px; border-bottom: 1px solid #eef0f3; }
+  .detail-table td:last-child { font-weight: 600; text-align: right; }
+  .village-box { background: var(--accent-light); border: 1px solid #99f6e4; color: var(--accent); padding: 10px 12px; border-radius: 10px; font-weight: 600; }
+  .note-box { background: var(--note-bg); border: 1px solid var(--note-border); padding: 10px 12px; border-radius: 10px; }
+  .copy-btn { width: 100%; margin-top: 16px; padding: 12px; border: none; border-radius: 10px; background: var(--primary); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px; z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .toast.success { background: var(--avail); }
+  .toast.show { opacity: 1; }
+
+  /* Salary module */
+  .salary-scope .sal-card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 14px; border: 1px solid var(--border); }
+  .salary-scope .sal-h2 { margin: 0 0 10px; font-size: 18px; color: #1a73e8; text-align: center; }
+  .salary-scope .sal-field { margin-bottom: 14px; }
+  .salary-scope .sal-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; color: #444; }
+  .salary-scope .sal-hint { font-size: 12px; color: #888; }
+  .salary-scope .sal-input, .salary-scope .sal-select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #d0d7de; border-radius: 10px; }
+  .salary-scope .sal-btn { padding: 0 18px; font-size: 15px; font-weight: 600; color: #fff; background: #1a73e8; border: none; border-radius: 10px; cursor: pointer; }
+  .salary-scope .sal-auth-wrap { display: flex; justify-content: center; padding: 6px 0 16px; }
+  .salary-scope .sal-auth-box { width: 100%; max-width: 390px; background: #fff; border-radius: 16px; padding: 24px 20px; box-shadow: var(--shadow); text-align: center; }
+  .salary-scope .sal-auth-title { font-size: 19px; font-weight: 700; color: #1a73e8; margin: 0 0 8px; }
+  .salary-scope .sal-auth-desc { font-size: 13px; color: #666; margin: 0 0 16px; }
+  .salary-scope .sal-auth-field { text-align: left; margin-bottom: 12px; }
+  .salary-scope .sal-auth-btn { width: 100%; padding: 13px; font-size: 16px; margin-top: 6px; }
+  .salary-scope .sal-auth-btn-sec { width: 100%; padding: 10px; font-size: 14px; margin-top: 8px; background: #f1f3f4; color: #444; }
+  .salary-scope .sal-auth-error { font-size: 13px; color: #c5221f; background: #fce8e6; padding: 8px 10px; border-radius: 8px; margin-top: 10px; }
+  .salary-scope .sal-qr-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .salary-scope .sal-secret-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .salary-scope .sal-copy-btn { padding: 6px 10px; font-size: 12px; background: #0f766e; border-radius: 6px; }
+  .salary-scope .sal-totp-input { text-align: center; font-size: 20px; letter-spacing: 6px; font-weight: 700; }
+  .salary-scope .sal-emp-info-wrap { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .salary-scope .sal-badge { font-size: 13px; background: #eef3fd; color: #1967d2; padding: 6px 12px; border-radius: 8px; font-weight: 600; }
+  .salary-scope .sal-badge-leave { font-size: 13px; background: #e6f4ea; color: #137333; padding: 6px 13px; border-radius: 8px; display: inline-flex; flex-wrap: wrap; gap: 2px 6px; font-weight: 700; border: 1px solid #ceead6; }
+  .salary-scope .sal-badge-leave.negative { background: #fce8e6; color: #c5221f; }
+  .salary-scope .sal-badge-leave.empty { background: #f1f3f4; color: #5f6368; }
+  .salary-scope .sal-manager-bar { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+  .salary-scope .sal-search-row { display: flex; gap: 8px; }
+  .salary-scope .sal-btn-query { background: #0f766e; padding: 0 16px; font-size: 14px; }
+  .salary-scope .sal-btn-reset-self { margin-top: 8px; width: 100%; padding: 9px; font-size: 13px; background: #f1f3f4; color: #333; }
+  .salary-scope .sal-query-error { font-size: 12px; color: #c5221f; margin-top: 6px; }
+  .salary-scope .sal-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .salary-scope .sal-tab-btn { flex: 1; padding: 11px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid #d0d7de; background: #fff; color: #555; cursor: pointer; }
+  .salary-scope .sal-tab-btn.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .salary-scope .sal-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #eee; font-size: 15px; }
+  .salary-scope .sal-plus { color: #137333; font-weight: 600; }
+  .salary-scope .sal-minus { color: #c5221f; font-weight: 600; }
+  .salary-scope .sal-total-box { background: #e8f0fe; border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .salary-scope .sal-total-label { font-size: 16px; font-weight: 700; color: #1967d2; }
+  .salary-scope .sal-total-val { font-size: 24px; font-weight: 800; color: #1967d2; }
+  .salary-scope .sal-confirm-btn { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 12px; background: #1a73e8; color: #fff; border: none; cursor: pointer; }
+  .salary-scope .sal-confirm-btn.copied { background: var(--avail); }
+  .salary-scope .sal-history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .salary-scope .sal-history-header .sal-select { width: auto; padding: 8px 12px; font-size: 14px; }
+  .salary-scope .sal-h-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin-bottom: 12px; background: #fafbfc; }
+  .salary-scope .sal-h-top { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .salary-scope .sal-h-ym { font-size: 16px; font-weight: 700; color: #1a73e8; }
+  .salary-scope .sal-h-total { font-size: 18px; font-weight: 800; color: #137333; }
+  .salary-scope .sal-h-unit { font-size: 12px; color: #666; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
+  .salary-scope .sal-h-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
+  .salary-scope .sal-h-item { display: flex; justify-content: space-between; }
+  .salary-scope .sal-empty-msg { text-align: center; color: #888; padding: 24px 0; }
+</style>
 </head>
 <body>
-  <div class="app">
-    <h1>⛽ 加油記錄（雲端同步）</h1>
-
-    <div class="stats-grid">
-      <div class="stat-card"><div class="stat-label">最新里程</div><div class="stat-value" id="stat-odo">-</div></div>
-      <div class="stat-card"><div class="stat-label">平均油耗</div><div class="stat-value" id="stat-eff">-</div></div>
-      <div class="stat-card"><div class="stat-label">累計筆數</div><div class="stat-value" id="stat-count">-</div></div>
-    </div>
-
-    <div class="card">
-      <form id="refuel-form">
-        <div class="form-group">
-          <label for="datetime">年月日時分秒</label>
-          <div class="input-wrap">
-            <input type="text" id="datetime" required>
-            <button type="button" class="now-btn" onclick="setNow()">現在時間</button>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="liters">加油公升 (L)</label>
-            <input type="number" id="liters" step="0.01" inputmode="decimal" required placeholder="37.5">
-          </div>
-          <div class="form-group">
-            <label for="amount">加油金額 (NT$)</label>
-            <input type="number" id="amount" step="1" inputmode="numeric" required placeholder="1200">
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="odometer">目前累積里程 (km)</label>
-          <input type="number" id="odometer" step="1" inputmode="numeric" required placeholder="輸入儀表板里程">
-        </div>
-        <div class="live-preview" id="live-preview">
-          <span id="preview-price">油價：- 元/L</span>
-          <span id="preview-eff">油耗：- km/L</span>
-        </div>
-        <button type="submit" class="btn-primary" id="submit-btn">＋ 寫入 Google 試算表</button>
-      </form>
-    </div>
-
-    <div id="record-list"><p style="text-align:center;color:#5f6368;">正在從試算表載入資料...</p></div>
+<div class="page-loader" id="pageLoader" role="status" aria-live="polite">
+  <div class="loader-box">
+    <div class="loader-spinner"></div>
+    <div class="loader-text" id="pageLoaderText">載入中...</div>
   </div>
-  <div class="toast" id="toast"></div>
+</div>
 
-  <script>
-    // ★ 請將下方引號內的文字替換為您的 Google Apps Script 部署網址（結尾為 /exec）
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxQYHjSCEVCUN2lvkIpwRYD3qcnfFrpum3MjIjvMVhS6SGc1OeNRErWU2CLJnT-oVlnmQ/exec';
+<header class="header">
+  <div class="header-inner">
+    <div class="header-top">
+      <h1 id="pageTitle">站點快捷首頁</h1>
+      <div class="header-actions">
+        <span class="count-badge" id="resultCount">載入中...</span>
+        <button type="button" class="refresh-btn" id="refreshBtn" title="重新讀取試算表" aria-label="重新讀取">↻</button>
+      </div>
+    </div>
+    <div class="search-wrap" id="headerSearchWrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" class="search-input" placeholder="搜尋站點名稱、分類、說明或公告關鍵字">
+      <button type="button" class="clear-btn" id="clearSearch" aria-label="清除" hidden>✕</button>
+    </div>
+  </div>
+</header>
 
-    let currentRecords = [];
+<div class="sync-bar" id="syncBar">
+  <div class="sync-bar-inner">
+    <span id="syncText">正在連線至 Google 試算表...</span>
+    <span class="mode-badge" id="modeBadge" hidden>Chrome 電腦版橫式模式</span>
+  </div>
+</div>
 
-    function formatNow() {
-      const d = new Date(), p = n => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-    }
+<section class="controls" id="controlsSection" hidden>
+  <div class="controls-inner">
+    <div class="nav-row" id="navRow" hidden>
+      <div class="nav-left">
+        <a class="back-btn" id="navBackBtn" href="#">← 返回</a>
+        <span class="current-view-title" id="currentViewTitle"></span>
+        <span class="current-view-sub" id="currentViewSub"></span>
+      </div>
+      <button type="button" class="scope-link-btn" id="globalSearchBtn" hidden>搜尋全部縣市</button>
+    </div>
+    <div class="chip-row" id="primaryChips"></div>
+    <div class="sub-controls" id="subControls" hidden>
+      <div class="feature-chips" id="featureChips">
+        <button type="button" class="f-chip f-avail" data-filter="available" hidden>可申辦月票</button>
+        <button type="button" class="f-chip" data-filter="resident">里民優惠</button>
+        <button type="button" class="f-chip" data-filter="quarter">季繳優惠</button>
+        <button type="button" class="f-chip" data-filter="moto">機車方案</button>
+        <button type="button" class="f-chip" data-filter="special">身障/夜間/警軍</button>
+      </div>
+      <select id="sortSelect" class="sort-select" aria-label="排序方式">
+        <option value="default">預設排序</option>
+        <option value="tempAsc">平日臨停 低→高</option>
+        <option value="monthAsc">汽車月租 低→高</option>
+        <option value="monthDesc">汽車月租 高→低</option>
+      </select>
+    </div>
+  </div>
+</section>
 
-    function setNow() {
-      document.getElementById('datetime').value = formatNow();
-    }
+<main class="container" id="mainContainer"></main>
 
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      setTimeout(() => el.style.display = 'none', 2500);
-    }
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-sheet">
+    <div class="sheet-header">
+      <h2 class="sheet-title" id="modalTitle"></h2>
+      <button type="button" class="close-btn" id="closeModal" aria-label="關閉">✕</button>
+    </div>
+    <div id="modalBody"></div>
+    <button type="button" class="copy-btn" id="copyBtn">📋 複製此場完整費率資訊</button>
+  </div>
+</div>
 
-    function updatePreview() {
-      const liters = parseFloat(document.getElementById('liters').value);
-      const amount = parseFloat(document.getElementById('amount').value);
-      const odo = parseFloat(document.getElementById('odometer').value);
-      const previewEl = document.getElementById('live-preview');
+<div class="toast" id="toast">已複製！</div>
 
-      if (!liters && !amount && !odo) {
-        previewEl.style.display = 'none';
-        return;
+<script>
+const APP_BASE_URL = (window.location.origin && window.location.origin !== "null") ? (window.location.origin + window.location.pathname) : GAS_API_URL;
+const VALID_PAGES = ["sites", "rates", "other", "salary", "dutylog", "checkin"];
+const INITIAL_PAGE = (function(){
+  try {
+    const p = (new URLSearchParams(window.location.search).get("page") || "sites").trim().toLowerCase();
+    return VALID_PAGES.includes(p) ? p : "sites";
+  } catch (e) { return "sites"; }
+})();
+
+const VIEW_META = {
+  sites:   { title: "站點快捷首頁", placeholder: "搜尋站點名稱、分類、說明或公告關鍵字", loadingLabel: "正在載入站點首頁..." },
+  rates:   { title: "桃園停車場費率查詢", placeholder: "搜尋場別、區域、里別、月票狀態或備註", loadingLabel: "正在載入桃園費率..." },
+  other:   { title: "其它縣市停車場費率查詢", placeholder: "搜尋縣市、區域、場別、里別或備註", loadingLabel: "正在載入其它縣市費率..." },
+  salary:  { title: "員工薪資查詢系統", placeholder: "", loadingLabel: "正在開啟員工薪資查詢..." },
+  dutylog: { title: "留駐服務日誌系統", placeholder: "", loadingLabel: "正在開啟留駐服務日誌..." },
+  checkin: { title: "巡邏打卡系統", placeholder: "", loadingLabel: "正在開啟巡邏打卡系統..." }
+};
+
+const DUTY_ALLOWED_RPC = new Set([
+  "apiGetInitialData","apiCreateRecord","apiUpdateRecord","apiFixWeekday","apiRestoreVersion",
+  "apiDeleteRecord","apiGetRecordRevisions","apiGetAllRevisions","apiVerifyAdminPassword",
+  "apiLogoutAdmin","apiChangeAdminPassword","apiPing","apiSetupEnvironment"
+]);
+const CHECKIN_ALLOWED_RPC = new Set([
+  "ciPing","ciEmployeeLogin","ciGetSitesAndLocations","ciGetMyTodayStatus","ciSubmitCheckin",
+  "ciAdminVerifyPassword","ciAdminLogout","ciAdminChangePassword","ciAdminGetMeta",
+  "ciAdminSaveSite","ciAdminDeleteSite","ciAdminSaveLocation","ciAdminDeleteLocation",
+  "ciAdminSaveEmployee","ciAdminDeleteEmployee","ciAdminGetRecords","ciAdminDeleteRecord",
+  "ciAdminBatchDeleteByDate","ciAdminGetPhotoDataUrl","ciCleanupOrphanPhotos"
+]);
+
+let activeEmbedFrame = null;
+let activeDutyAdminToken = "";
+let activeCheckinAdminToken = "";
+
+const SAL_BASE_SALARY = 37613, SAL_OT_RATE = 1956, SAL_SICK_RATE = 626, SAL_GUARANTEE_FEE = 60, SAL_WELFARE_DEDUCT = 1800, SAL_WELFARE_RATE = 0.005;
+const calcSalWelfareFee = s => Math.max(0, Math.round((Number(s) - SAL_WELFARE_DEDUCT) * SAL_WELFARE_RATE));
+
+const TAIWAN_CITIES = ["臺北市","新北市","基隆市","桃園市","新竹市","新竹縣","苗栗縣","臺中市","彰化縣","南投縣","雲林縣","嘉義市","嘉義縣","臺南市","高雄市","屏東縣","宜蘭縣","花蓮縣","臺東縣","澎湖縣","金門縣","連江縣"];
+const FALLBACK_CITY = "其他／待分類";
+const SHORT_CITY_MAP = {"臺北":"臺北市","新北":"新北市","基隆":"基隆市","桃園":"桃園市","苗栗":"苗栗縣","臺中":"臺中市","彰化":"彰化縣","南投":"南投縣","雲林":"雲林縣","臺南":"臺南市","高雄":"高雄市","屏東":"屏東縣","宜蘭":"宜蘭縣","花蓮":"花蓮縣","臺東":"臺東縣","澎湖":"澎湖縣","金門":"金門縣","連江":"連江縣"};
+const HSINCHU_CITY_DISTS = new Set(["東區","北區","香山區"]);
+const UNIQUE_DISTRICT_MAP = {"中壢區":"桃園市","八德區":"桃園市","平鎮區":"桃園市","桃園區":"桃園市","楊梅區":"桃園市","蘆竹區":"桃園市","大溪區":"桃園市","大園區":"桃園市","龜山區":"桃園市","龍潭區":"桃園市","新屋區":"桃園市","觀音區":"桃園市","復興區":"桃園市"};
+
+const dataCache = {
+  sites:   { loaded: false, items: [], updatedAt: "" },
+  rates:   { loaded: false, items: [], updatedAt: "" },
+  other:   { loaded: false, items: [], updatedAt: "", fallbackCount: 0 },
+  dutylog: { loaded: false, html: "" },
+  checkin: { loaded: false, html: "" }
+};
+
+const appState = {
+  view: INITIAL_PAGE,
+  activeLot: null,
+  activeLotView: null,
+  sites:   { category: "全部", search: "" },
+  rates:   { area: "全部", search: "", filters: new Set(), sort: "default" },
+  other:   { city: null, area: "全部", search: "", filters: new Set(), sort: "default" },
+  salary:  { search: "" },
+  dutylog: { search: "" },
+  checkin: { search: "" }
+};
+
+const salState = { loggedIn: false, sessionToken: "", loginEmpId: "", currentEmpId: "", currentEmpName: "", latestYm: "", specialLeaveHours: null, specialLeaveUpdatedAt: "", selfData: null, roleLevel: 0, currentLaborFee: 955, currentNhiFee: 592, history: [], pendingSecret: "", activeTab: "calc", copyBtnTimer: null };
+let navToken = 0;
+
+function detectDesktopChrome() {
+  const ua = navigator.userAgent || "";
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua));
+  const isChrome = /Chrome\//.test(ua) && !/Edg\/|OPR\/|SamsungBrowser/i.test(ua);
+  const active = !isMobile && isChrome && window.innerWidth >= 900;
+  document.body.classList.toggle("desktop-chrome", active);
+  const badge = document.getElementById("modeBadge");
+  if (badge) badge.hidden = !active;
+}
+function resizeEmbedFrame() {
+  if (!activeEmbedFrame || (appState.view !== "dutylog" && appState.view !== "checkin")) return;
+  const ctrl = document.getElementById("controlsSection");
+  const topH = ctrl ? Math.ceil(ctrl.getBoundingClientRect().height) : 44;
+  const vpH = (window.visualViewport && window.visualViewport.height) ? window.visualViewport.height : window.innerHeight;
+  activeEmbedFrame.style.height = Math.max(240, Math.floor(vpH - topH)) + "px";
+}
+window.addEventListener("resize", () => { detectDesktopChrome(); resizeEmbedFrame(); });
+detectDesktopChrome();
+
+const showPageLoader = t => { const el = document.getElementById("pageLoader"); document.getElementById("pageLoaderText").textContent = t || "載入中..."; el.classList.remove("is-hidden"); };
+const hidePageLoader = () => document.getElementById("pageLoader").classList.add("is-hidden");
+const setSyncStatus = (type, msg) => { document.getElementById("syncBar").className = "sync-bar" + (type ? ` ${type}` : ""); document.getElementById("syncText").textContent = msg; };
+let toastTimer = null;
+const showToast = (msg, ok = false) => { const t = document.getElementById("toast"); t.textContent = msg; t.className = "toast" + (ok ? " success" : "") + " show"; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2000); };
+const getNowTimeStr = () => { const n = new Date(); return `${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`; };
+function copyText(text, msg = "已複製！", ok = false) {
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast(msg, ok)).catch(() => showToast(msg, ok));
+  else showToast(msg, ok);
+}
+const hasVal = v => v !== "無" && v !== null && v !== undefined && String(v).trim() !== "";
+const escapeHtml = s => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const normalizeTai = s => String(s || "").trim().replace(/台北/g,"臺北").replace(/台中/g,"臺中").replace(/台南/g,"臺南").replace(/台東/g,"臺東");
+const toNum = v => { if (!hasVal(v)) return "無"; const c = String(v).replace(/[,$\s]/g,""); return isNaN(c) ? String(v).trim() : Number(c); };
+const fmtMoney = v => { if (!hasVal(v)) return "無"; const c = String(v).replace(/[,$\s]/g,""); return isNaN(c) ? String(v) : `$${Number(c).toLocaleString()}`; };
+const fmtMax = v => { if (!hasVal(v)) return "無"; if (String(v).includes("無上限")) return "無上限"; const c = String(v).replace(/[,$\s]/g,""); return isNaN(c) ? String(v) : `$${Number(c).toLocaleString()}`; };
+const getOrderedNotes = d => [d.note1, d.note2, d.note3, d.note4].filter(hasVal);
+
+function parseMonthStatus(raw) {
+  if (!hasVal(raw)) return null;
+  const s = String(raw).trim(), nc = s.replace(/,/g, "");
+  if (/^\d+$/.test(nc)) { const n = parseInt(nc, 10); return n > 0 ? { type: "available", count: n, label: `可申辦月票 ${n}` } : { type: "full", count: 0, label: "月票已額滿" }; }
+  const sl = s.toLowerCase();
+  if (["否","n","no","false"].includes(sl) || /未滿|未額滿|缺額|可申辦/.test(s)) return { type: "available", count: null, label: "可申辦月票" };
+  if (["是","滿","已滿","額滿","y","yes","true"].includes(sl) || /額滿|已滿/.test(s)) return { type: "full", count: 0, label: "月票已額滿" };
+  return null;
+}
+
+function formatSegmentedHtml(raw) {
+  const norm = String(raw || "").replace(/\r\n/g,"\n").trim();
+  if (!norm || norm === "無") return "";
+  return norm.split(/\n{2,}/).map(p => { const lines = p.split("\n").map(l => l.trim()).filter(Boolean); return lines.length ? `<div class="announce-para">${lines.map(l => `<div class="announce-line">${escapeHtml(l)}</div>`).join("")}</div>` : ""; }).filter(Boolean).join("");
+}
+
+function normalizeUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^\?page=(rates|other|salary|dutylog|checkin|sites)(?:&.*)?(?:#.*)?$/i.test(s)) return APP_BASE_URL + s;
+  if (/^https?:\/\//i.test(s)) return s;
+  return "";
+}
+
+function parseInternalRoute(url) {
+  if (!url) return null;
+  try {
+    const t = new URL(url), b = new URL(APP_BASE_URL);
+    if (t.origin !== b.origin || t.pathname !== b.pathname) return null;
+    const p = (t.searchParams.get("page") || "sites").trim().toLowerCase();
+    if (!VALID_PAGES.includes(p)) return null;
+    let city = null;
+    if (p === "other" && t.hash) { const m = t.hash.match(/city=([^&]+)/); if (m) city = decodeURIComponent(m[1]); }
+    return { view: p, city };
+  } catch (e) { return null; }
+}
+
+function findHeaderIdx(headers, exacts, partials, excludes = []) {
+  const ex = new Set(excludes.filter(i => i >= 0));
+  for (const name of exacts) { const i = headers.findIndex((h, idx) => !ex.has(idx) && h.toLowerCase() === name.toLowerCase()); if (i >= 0) return i; }
+  if (partials) for (const part of partials) { const i = headers.findIndex((h, idx) => !ex.has(idx) && h.toLowerCase().includes(part.toLowerCase())); if (i >= 0) return i; }
+  return -1;
+}
+function parseTempRate(v) {
+  if (!hasVal(v)) return { raw: "無", num: null, unit: null };
+  const s = String(v).trim(), m = s.match(/^\$?\s*([0-9,]+(?:\.[0-9]+)?)\s*(?:\/\s*(.+))?$/);
+  if (m) { const num = Number(m[1].replace(/,/g,"")); return { raw: s, num: isNaN(num) ? null : num, unit: m[2] ? m[2].trim() : null }; }
+  return { raw: s, num: null, unit: null };
+}
+function fmtTempCardHtml(wd, we) {
+  const pWd = parseTempRate(wd), pWe = parseTempRate(we);
+  if (pWd.num === null && pWe.num === null) return (hasVal(wd) || hasVal(we)) ? `${escapeHtml(pWd.raw)} / ${escapeHtml(pWe.raw)}` : "無";
+  const one = p => p.num === null ? escapeHtml(p.raw) : `$${p.num.toLocaleString()}/${escapeHtml(p.unit || "時")}`;
+  return `${one(pWd)} / ${one(pWe)}`;
+}
+function fmtTempModal(v) { const p = parseTempRate(v); return !hasVal(p.raw) ? "無" : (p.num === null ? p.raw : `$${p.num.toLocaleString()} / ${p.unit || "小時"}`); }
+
+function mapSitesPayload(payload) {
+  const values = Array.isArray(payload) ? payload : (payload && payload.values) || [];
+  const links = (!Array.isArray(payload) && payload && payload.links) || [];
+  if (values.length < 2) return [];
+  const headers = values[0].map(h => String(h || "").trim());
+  const announceIdx = findHeaderIdx(headers, ["公告說明","公告"], ["公告"]);
+  const catIdx = findHeaderIdx(headers, ["分類","類別"], ["分類"], [announceIdx]);
+  const nameIdx = findHeaderIdx(headers, ["站點名稱","名稱","標題"], ["名稱","標題"], [announceIdx]);
+  const urlIdx = findHeaderIdx(headers, ["網址","連結","URL"], ["網址","連結","url"], [announceIdx]);
+  const descIdx = findHeaderIdx(headers, ["說明","簡述","描述"], ["簡述","描述"], [announceIdx]);
+  const iconIdx = findHeaderIdx(headers, ["圖示","icon"], ["圖示","icon"], [announceIdx]);
+  const disabled = new Set(["否","停用","關閉","隱藏","n","no","false","0"]);
+  const enableIdx = findHeaderIdx(headers, ["啟用","狀態"], ["啟用"], [announceIdx]);
+  const res = [];
+  for (let r = 1; r < values.length; r++) {
+    const row = values[r] || [], linkRow = links[r] || [];
+    if (!row.some(c => String(c || "").trim() !== "")) continue;
+    if (enableIdx >= 0 && disabled.has(String(row[enableIdx] || "").trim().toLowerCase())) continue;
+    const name = nameIdx >= 0 ? String(row[nameIdx] || "").trim() : "";
+    const category = catIdx >= 0 ? String(row[catIdx] || "").trim() : "";
+    const desc = descIdx >= 0 ? String(row[descIdx] || "").trim() : "";
+    const icon = iconIdx >= 0 ? String(row[iconIdx] || "").trim() : "";
+    const rawAnn = announceIdx >= 0 ? String(row[announceIdx] || "").trim() : "";
+    const announcement = rawAnn === "無" ? "" : rawAnn;
+    let rawUrl = urlIdx >= 0 ? (linkRow[urlIdx] || row[urlIdx] || "") : "";
+    if (!rawUrl && nameIdx >= 0) rawUrl = linkRow[nameIdx] || "";
+    const url = normalizeUrl(rawUrl);
+    if (!name && !announcement) continue;
+    const isBanner = ["公告","系統公告","置頂公告"].includes(category) || (!url && Boolean(announcement));
+    res.push({ category, name, url, desc, icon: icon || (isBanner ? "📢" : "🔗"), announcement: announcement || (isBanner ? desc : ""), isBanner });
+  }
+  return res;
+}
+
+function classifyCityAndArea(rawCityCol, rawAreaCol, lotName) {
+  const c = hasVal(rawCityCol) ? normalizeTai(rawCityCol) : "";
+  const a = hasVal(rawAreaCol) ? normalizeTai(rawAreaCol) : "";
+  if (c && TAIWAN_CITIES.includes(c)) return { city: c, areaShort: a || "未分區" };
+  if (c && SHORT_CITY_MAP[c]) return { city: SHORT_CITY_MAP[c], areaShort: a || "未分區" };
+  const found = TAIWAN_CITIES.find(tc => (a || lotName || "").includes(tc));
+  return { city: found || c || FALLBACK_CITY, areaShort: a || "未指定區域" };
+}
+
+function mapParkingPayload(payload, isOther) {
+  const rows = Array.isArray(payload) ? payload : (payload && payload.values) || [];
+  if (rows.length < 2) return [];
+  const headers = rows[0].map(h => String(h || "").trim());
+  const cityIdx = isOther ? headers.indexOf("縣市") : -1;
+  const offset = cityIdx === 0 ? 1 : 0;
+  const fullIdx = findHeaderIdx(headers, ["月租是否滿?","月租是否滿？","月租是否已滿"], ["是否滿","是否額滿"]);
+  const noteBase = fullIdx === offset + 20 ? offset + 21 : offset + 20;
+  const get = (r, names, fb) => { const list = Array.isArray(names) ? names : [names]; let i = -1; for (const n of list) { i = headers.indexOf(n); if (i >= 0) break; } const val = i >= 0 ? r[i] : (fb >= 0 ? r[fb] : ""); return val !== undefined && String(val).trim() !== "" ? String(val).trim() : "無"; };
+  return rows.slice(1).map((r, id) => {
+    const rawCity = cityIdx >= 0 ? get(r, "縣市", cityIdx) : "";
+    const rawArea = get(r, "區域", offset), name = get(r, "場別", offset + 1);
+    const loc = isOther ? classifyCityAndArea(rawCity, rawArea, name) : { city: "桃園市", areaShort: rawArea };
+    const wd = get(r, "臨停平日", offset + 2);
+    const rawFull = fullIdx >= 0 && r[fullIdx] !== undefined ? String(r[fullIdx]).trim() : "";
+    return { id, city: loc.city, rawArea, areaShort: loc.areaShort, name, tempWeekday: wd, tempWeekdayParsed: parseTempRate(wd), tempWeekdayMax: get(r, ["平日當日上限","臨停平日上限"], offset + 3), tempWeekend: get(r, "臨停假日", offset + 4), tempWeekendMax: get(r, ["假日當日上限","臨停假日上限"], offset + 5), tempMoto: toNum(get(r, "臨停機車費率", offset + 6)), monthCar: toNum(get(r, "全月月租(汽車)", offset + 7)), monthMoto: toNum(get(r, "全月月租(機車)", offset + 8)), monthResident: toNum(get(r, "里民月租(汽車)", offset + 9)), monthWeekday: toNum(get(r, "平日月租(汽車)", offset + 10)), monthNight: toNum(get(r, "夜間月租", offset + 11)), monthDisabled: toNum(get(r, "身障月租", offset + 12)), monthPolice: toNum(get(r, "警察月租", offset + 13)), qCar: toNum(get(r, "季繳優惠(汽車)", offset + 14)), qDisabled: toNum(get(r, "季繳優惠(身障)", offset + 15)), qMilitary: toNum(get(r, "季繳優惠(軍人)", offset + 16)), qResident: toNum(get(r, "季繳優惠(里民)", offset + 17)), villages: get(r, "里別優惠", offset + 18), deposit: toNum(get(r, "月租押金", offset + 19)), monthStatus: parseMonthStatus(rawFull), note1: get(r, ["備註說明1","備註"], noteBase), note2: get(r, "備註說明2", noteBase + 1), note3: get(r, "備註說明3", noteBase + 2), note4: get(r, "備註說明4", noteBase + 3) };
+  }).filter(d => hasVal(d.name) && d.name !== "無");
+}
+
+function fetchViewData(view) {
+  return new Promise((resolve, reject) => {
+    if (view === "salary") return resolve({ loaded: true });
+    const runner = google.script.run.withSuccessHandler(payload => {
+      const updatedAt = getNowTimeStr();
+      if (view === "sites") dataCache.sites = { loaded: true, items: mapSitesPayload(payload), updatedAt };
+      else if (view === "rates") dataCache.rates = { loaded: true, items: mapParkingPayload(payload, false), updatedAt };
+      else if (view === "other") { const items = mapParkingPayload(payload, true); dataCache.other = { loaded: true, items, updatedAt, fallbackCount: items.filter(d => d.city === FALLBACK_CITY).length }; }
+      else if (view === "dutylog") dataCache.dutylog = { loaded: true, html: String(payload || "") };
+      else if (view === "checkin") dataCache.checkin = { loaded: true, html: String(payload || "") };
+      resolve(dataCache[view]);
+    }).withFailureHandler(reject);
+    if (view === "sites") runner.getSitesData();
+    else if (view === "rates") runner.getParkingData();
+    else if (view === "other") runner.getOtherCitiesData();
+    else if (view === "dutylog") runner.getDutyLogHtml();
+    else if (view === "checkin") runner.getCheckinHtml();
+  });
+}
+
+// Unified postMessage bridge for BOTH dutylog (__dutyRpc) and checkin (__ciRpc)
+window.addEventListener("message", e => {
+  if (!activeEmbedFrame || e.source !== activeEmbedFrame.contentWindow) return;
+  const msg = e.data;
+  if (!msg || typeof msg !== "object") return;
+  if (msg.__ciCmd === "goHome") { navigateTo("sites", null, true); return; }
+
+  const isDuty = !!msg.__dutyRpc;
+  const isCheckin = !!msg.__ciRpc;
+  if (!isDuty && !isCheckin) return;
+  const method = String(msg.method || "");
+  const allowed = isDuty ? DUTY_ALLOWED_RPC : CHECKIN_ALLOWED_RPC;
+  const resFlag = isDuty ? "__dutyRpcRes" : "__ciRpcRes";
+  if (!allowed.has(method)) {
+    activeEmbedFrame.contentWindow.postMessage({ [resFlag]: true, id: msg.id, ok: false, error: "不允許呼叫的 API：" + method }, "*");
+    return;
+  }
+  const args = Array.isArray(msg.args) ? msg.args : [];
+  const runner = google.script.run
+    .withSuccessHandler(data => {
+      if (isDuty) {
+        if ((method === "apiVerifyAdminPassword" || method === "apiChangeAdminPassword") && data && data.ok && data.adminToken) activeDutyAdminToken = data.adminToken;
+        else if (method === "apiLogoutAdmin") activeDutyAdminToken = "";
+      } else {
+        if (method === "ciAdminVerifyPassword" && data && data.adminToken) activeCheckinAdminToken = data.adminToken;
+        else if (method === "ciAdminLogout") activeCheckinAdminToken = "";
       }
-
-      previewEl.style.display = 'flex';
-      const priceText = (liters > 0 && amount > 0) ? `${(amount / liters).toFixed(1)} 元/L` : '- 元/L';
-      document.getElementById('preview-price').textContent = `油價：${priceText}`;
-
-      let effText = '- km/L';
-      if (currentRecords.length > 0 && odo > 0 && liters > 0) {
-        const sorted = [...currentRecords].sort((a, b) => a.odometer - b.odometer);
-        const lastOdo = sorted[sorted.length - 1].odometer;
-        if (odo > lastOdo) {
-          const dist = odo - lastOdo;
-          effText = `${(dist / liters).toFixed(2)} km/L (+${dist} km)`;
-        }
+      if (activeEmbedFrame && activeEmbedFrame.contentWindow === e.source) {
+        activeEmbedFrame.contentWindow.postMessage({ [resFlag]: true, id: msg.id, ok: true, data: data }, "*");
       }
-      document.getElementById('preview-eff').textContent = `油耗：${effText}`;
-    }
-
-    function render(records) {
-      currentRecords = records || [];
-      const sorted = [...currentRecords].sort((a, b) => a.odometer - b.odometer);
-      const enriched = sorted.map((r, i) => {
-        const prev = i > 0 ? sorted[i - 1] : null;
-        const dist = prev ? r.odometer - prev.odometer : null;
-        const eff = (dist > 0 && r.liters > 0) ? (dist / r.liters) : null;
-        return { ...r, dist, eff };
-      });
-
-      document.getElementById('stat-count').textContent = enriched.length + ' 筆';
-      if (enriched.length > 0) {
-        const latest = enriched[enriched.length - 1];
-        document.getElementById('stat-odo').textContent = latest.odometer.toLocaleString();
-        document.getElementById('odometer').placeholder = `上次：${latest.odometer.toLocaleString()} km`;
-        const effs = enriched.filter(r => r.eff !== null);
-        document.getElementById('stat-eff').textContent = effs.length
-          ? (effs.reduce((s, r) => s + r.eff, 0) / effs.length).toFixed(1) + ' km/L' : '-';
-      }
-
-      const list = document.getElementById('record-list');
-      list.innerHTML = enriched.slice(-15).reverse().map(r => `
-        <div class="record-item">
-          <div class="record-top"><span>${r.datetime}</span><span>${(r.amount / r.liters).toFixed(1)} 元/L</span></div>
-          <div class="record-main">
-            <span class="record-amount">NT$ ${r.amount.toLocaleString()}</span>
-            <span class="record-liters">${r.liters} L</span>
-          </div>
-          <div>
-            <span class="badge">里程 ${r.odometer.toLocaleString()} km</span>
-            ${r.dist ? `<span class="badge">+${r.dist} km</span>` : ''}
-            ${r.eff ? `<span class="badge good">${r.eff.toFixed(2)} km/L</span>` : ''}
-          </div>
-        </div>
-      `).join('') || '<p style="text-align:center;color:#5f6368;">目前尚無記錄</p>';
-    }
-
-    async function loadFromSheet() {
-      if (!GAS_API_URL.startsWith('http')) {
-        document.getElementById('record-list').innerHTML =
-          '<p style="text-align:center;color:#d93025;">請先在 index.html 中填入您的 GAS_API_URL 部署網址</p>';
-        return;
-      }
-      try {
-        const res = await fetch(GAS_API_URL, { method: 'GET', redirect: 'follow' });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.message || '讀取失敗');
-        render(json.records);
-      } catch (err) {
-        document.getElementById('record-list').innerHTML =
-          `<p style="text-align:center;color:#d93025;">載入失敗：${err.message}</p>`;
-      }
-    }
-
-    document.getElementById('refuel-form').addEventListener('submit', async function(e) {
-      e.preventDefault();
-      if (!GAS_API_URL.startsWith('http')) {
-        showToast('https://script.google.com/macros/s/AKfycbxQYHjSCEVCUN2lvkIpwRYD3qcnfFrpum3MjIjvMVhS6SGc1OeNRErWU2CLJnT-oVlnmQ/exec');
-        return;
-      }
-
-      const btn = document.getElementById('submit-btn');
-      btn.disabled = true;
-      btn.textContent = '寫入中...';
-
-      const payload = {
-        datetime: document.getElementById('datetime').value.trim() || formatNow(),
-        liters: document.getElementById('liters').value,
-        amount: document.getElementById('amount').value,
-        odometer: document.getElementById('odometer').value
-      };
-
-      try {
-        // 使用 text/plain 避開瀏覽器 CORS OPTIONS 預檢，GAS 後端照樣可 JSON.parse
-        const res = await fetch(GAS_API_URL, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.message || '寫入失敗');
-
-        render(json.records);
-        document.getElementById('liters').value = '';
-        document.getElementById('amount').value = '';
-        document.getElementById('odometer').value = '';
-        document.getElementById('live-preview').style.display = 'none';
-        setNow();
-        showToast('已成功寫入 Google 試算表！');
-      } catch (err) {
-        showToast('寫入失敗：' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '＋ 寫入 Google 試算表';
+    })
+    .withFailureHandler(err => {
+      const m = String((err && err.message) || err);
+      if (activeEmbedFrame && activeEmbedFrame.contentWindow === e.source) {
+        activeEmbedFrame.contentWindow.postMessage({ [resFlag]: true, id: msg.id, ok: false, error: m }, "*");
       }
     });
+  runner[method].apply(runner, args);
+});
 
-    ['liters', 'amount', 'odometer'].forEach(id => {
-      document.getElementById(id).addEventListener('input', updatePreview);
-    });
+function clearEmbedState(view, notify) {
+  if (activeEmbedFrame && activeEmbedFrame.contentWindow) {
+    try { activeEmbedFrame.contentWindow.postMessage({ __dutyCmd: "lockAdmin", __ciCmd: "lockAdmin" }, "*"); } catch (e) {}
+  }
+  if (view === "dutylog" && activeDutyAdminToken) {
+    const t = activeDutyAdminToken; activeDutyAdminToken = "";
+    try { google.script.run.apiLogoutAdmin({ adminToken: t }); } catch (e) {}
+    if (notify) showToast("已自動鎖定留駐日誌管理模式");
+  }
+  if (view === "checkin" && activeCheckinAdminToken) {
+    const t = activeCheckinAdminToken; activeCheckinAdminToken = "";
+    try { google.script.run.ciAdminLogout({ adminToken: t }); } catch (e) {}
+    if (notify) showToast("已自動鎖定巡邏打卡管理模式");
+  }
+  activeEmbedFrame = null;
+}
 
-    setNow();
-    loadFromSheet();
-  </script>
+function pushHistoryState(navState, replace = false) {
+  const p = VALID_PAGES.includes(navState.view) ? navState.view : "sites";
+  const hash = (navState.view === "other" && navState.city) ? `city=${encodeURIComponent(navState.city)}` : "";
+  try {
+    const fb = hash ? `?page=${p}#${hash}` : `?page=${p}`;
+    if (replace) window.history.replaceState(navState, "", fb);
+    else window.history.pushState(navState, "", fb);
+  } catch (e) {}
+}
+
+function syncShellUI() {
+  const v = appState.view, m = VIEW_META[v];
+  document.title = m.title;
+  document.getElementById("pageTitle").textContent = m.title;
+  VALID_PAGES.forEach(p => document.body.classList.toggle("view-" + p, v === p));
+  const hideSearch = (v === "salary" || v === "dutylog" || v === "checkin");
+  document.getElementById("headerSearchWrap").hidden = hideSearch;
+  document.getElementById("refreshBtn").hidden = hideSearch;
+  if (!hideSearch) {
+    const inp = document.getElementById("searchInput");
+    inp.placeholder = m.placeholder; inp.value = appState[v].search || "";
+    document.getElementById("clearSearch").hidden = !inp.value;
+  }
+}
+
+async function navigateTo(targetView, targetCity = null, pushHistory = true) {
+  closeModal();
+  const prevView = appState.view;
+  const validView = VALID_PAGES.includes(targetView) ? targetView : "sites";
+  if (prevView === "dutylog" && validView !== "dutylog") clearEmbedState("dutylog", true);
+  if (prevView === "checkin" && validView !== "checkin") clearEmbedState("checkin", true);
+
+  appState.view = validView;
+  if (validView === "other") { appState.other.city = targetCity; appState.other.area = "全部"; }
+  if (pushHistory) pushHistoryState({ view: validView, city: validView === "other" ? appState.other.city : null }, false);
+
+  const token = ++navToken;
+  showPageLoader(VIEW_META[validView].loadingLabel);
+  syncShellUI();
+
+  if (validView === "dutylog" || validView === "checkin") {
+    if (!dataCache[validView].loaded) {
+      try { await fetchViewData(validView); } catch (err) {
+        if (token !== navToken) return;
+        document.getElementById("mainContainer").innerHTML = `<div class="empty-state">無法載入 ${escapeHtml(VIEW_META[validView].title)}<br>${escapeHtml(err.message || "")}</div>`;
+        hidePageLoader(); return;
+      }
+    }
+    if (token !== navToken) return;
+    renderIframeView(validView, true);
+    hidePageLoader(); return;
+  }
+
+  if (validView === "salary") {
+    if (token !== navToken) return;
+    renderSalaryView(true);
+    hidePageLoader(); return;
+  }
+
+  if (!dataCache[validView].loaded) {
+    try { await fetchViewData(validView); } catch (err) {
+      if (token !== navToken) return;
+      setSyncStatus("warn", "讀取失敗：" + (err.message || ""));
+      hidePageLoader(); return;
+    }
+  }
+  if (token !== navToken) return;
+  updateSyncText(validView);
+  renderCurrentView(true);
+  hidePageLoader();
+}
+
+function updateSyncText(view) {
+  const c = dataCache[view];
+  if (!c || !c.loaded) return;
+  setSyncStatus("ok", `✓ 已即時連動試算表（更新時間 ${c.updatedAt}）`);
+}
+
+function renderIframeView(view, animate) {
+  const controls = document.getElementById("controlsSection"), navRow = document.getElementById("navRow");
+  controls.hidden = false; navRow.hidden = false; navRow.classList.add("no-bottom");
+  document.getElementById("primaryChips").innerHTML = ""; document.getElementById("subControls").hidden = true; document.getElementById("globalSearchBtn").hidden = true;
+  const back = document.getElementById("navBackBtn");
+  back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites"; delete back.dataset.spaCity;
+  document.getElementById("currentViewTitle").textContent = VIEW_META[view].title;
+  document.getElementById("currentViewSub").textContent = "（站內零閃爍切換）";
+
+  const container = document.getElementById("mainContainer");
+  container.className = animate ? "container embed-scope view-fade" : "container embed-scope";
+  container.innerHTML = "";
+  const frame = document.createElement("iframe");
+  frame.className = "embed-iframe";
+  frame.setAttribute("allow", "camera; microphone; clipboard-read; clipboard-write");
+  activeEmbedFrame = frame;
+  frame.srcdoc = dataCache[view].html;
+  container.appendChild(frame);
+  resizeEmbedFrame();
+}
+
+function renderSitesView(animate) {
+  const items = dataCache.sites.items, st = appState.sites;
+  document.getElementById("controlsSection").hidden = true;
+  const q = st.search.trim().toLowerCase();
+  const banners = items.filter(d => d.isBanner && d.announcement && (!q || `${d.name} ${d.announcement}`.toLowerCase().includes(q)));
+  const sites = items.filter(d => !d.isBanner && (!q || `${d.category} ${d.name} ${d.desc} ${d.url}`.toLowerCase().includes(q)));
+  document.getElementById("resultCount").textContent = `共 ${sites.length} 站`;
+  const bannerHtml = banners.length ? `<div class="banner-area">${banners.map(b => `<div class="banner-card"><div class="banner-header"><span class="banner-title">${escapeHtml(b.icon)} ${escapeHtml(b.name || "公告說明")}</span></div><div class="announce-content">${formatSegmentedHtml(b.announcement)}</div></div>`).join("")}</div>` : "";
+  const gridHtml = `<div class="site-grid">${sites.map(d => {
+    const route = d.url ? parseInternalRoute(d.url) : null;
+    const isInt = Boolean(route);
+    const attr = isInt ? `href="${escapeHtml(d.url)}" data-spa-view="${route.view}"${route.city ? ` data-spa-city="${escapeHtml(route.city)}"` : ""}` : `href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer"`;
+    return `<div class="site-card"><a class="site-card-main" ${attr}><div class="site-icon">${escapeHtml(d.icon)}</div><div class="site-body"><div class="site-title-row"><span class="site-name">${escapeHtml(d.name)}</span>${d.category ? `<span class="cat-tag">${escapeHtml(d.category)}</span>` : ""}</div>${d.desc ? `<div class="site-desc">${escapeHtml(d.desc)}</div>` : ""}<div class="site-url ${isInt ? "internal" : ""}">${isInt ? "站內頁面（零閃爍即時切換）" : escapeHtml(d.url || "")}</div></div><div class="site-actions"><span class="go-arrow">${isInt ? "›" : "↗"}</span></div></a>${d.announcement ? `<div class="site-announce"><div class="site-announce-label">📢 公告說明</div><div class="announce-content">${formatSegmentedHtml(d.announcement)}</div></div>` : ""}</div>`;
+  }).join("")}</div>`;
+  const container = document.getElementById("mainContainer");
+  container.className = animate ? "container view-fade" : "container";
+  container.innerHTML = bannerHtml + gridHtml;
+}
+
+function buildLotCardHtml(d, showCity) {
+  const statusBadge = d.monthStatus ? `<span class="status-pill ${d.monthStatus.type}">${escapeHtml(d.monthStatus.label)}</span>` : "";
+  const notes = getOrderedNotes(d);
+  return `<div class="card" data-id="${d.id}">
+    <div class="card-header"><div class="card-title-group"><div class="tag-group"><span class="area-tag">${escapeHtml(showCity ? d.city : d.areaShort)}</span></div><span class="lot-name">${escapeHtml(d.name)}</span></div><span class="detail-hint">詳情 ›</span></div>
+    <div class="rate-grid">
+      <div><div class="rate-box-label">臨停（平日 / 假日）</div><div class="rate-box-val">${fmtTempCardHtml(d.tempWeekday, d.tempWeekend)}</div><div class="rate-box-sub">上限 ${escapeHtml(fmtMax(d.tempWeekdayMax))} / ${escapeHtml(fmtMax(d.tempWeekendMax))}</div></div>
+      <div><div class="rate-box-label">全月月租（汽車）</div><div class="rate-box-val month-val"><span>${escapeHtml(fmtMoney(d.monthCar))}</span>${statusBadge}</div><div class="rate-box-sub">${hasVal(d.villages) ? `里別：${escapeHtml(d.villages)}` : "無里別優惠"}</div></div>
+    </div>
+    ${notes.length ? `<div class="card-notes">${notes.map(n => `<div class="card-note-line">${escapeHtml(n)}</div>`).join("")}</div>` : ""}
+    <div class="detail-hint-desktop">詳情 ›</div>
+  </div>`;
+}
+
+function renderRatesView(animate) {
+  const lots = dataCache.rates.items, st = appState.rates;
+  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("subControls").hidden = false;
+  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites";
+  document.getElementById("currentViewTitle").textContent = "桃園市"; document.getElementById("currentViewSub").textContent = `（${lots.length} 場）`;
+  const counts = { "全部": lots.length }; lots.forEach(d => { if (hasVal(d.areaShort)) counts[d.areaShort] = (counts[d.areaShort] || 0) + 1; });
+  const areas = ["全部", ...Object.keys(counts).filter(k => k !== "全部").sort((a,b) => counts[b] - counts[a])];
+  const chips = document.getElementById("primaryChips");
+  chips.innerHTML = areas.map(a => `<button type="button" class="chip ${st.area === a ? "active" : ""}" data-area="${escapeHtml(a)}">${escapeHtml(a)} (${counts[a] || 0})</button>`).join("");
+  chips.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { st.area = b.dataset.area; renderRatesView(false); }));
+  const q = st.search.trim().toLowerCase();
+  const list = lots.filter(d => (st.area === "全部" || d.areaShort === st.area) && (!q || `${d.areaShort} ${d.name} ${d.villages}`.toLowerCase().includes(q)));
+  document.getElementById("resultCount").textContent = `共 ${list.length} 場`;
+  const container = document.getElementById("mainContainer"); container.className = animate ? "container view-fade" : "container";
+  container.innerHTML = list.map(d => buildLotCardHtml(d, false)).join("");
+  container.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => { const lot = lots.find(x => x.id === Number(c.dataset.id)); if (lot) openModal(lot, false); }));
+}
+
+function renderOtherView(animate) {
+  const lots = dataCache.other.items, st = appState.other, container = document.getElementById("mainContainer");
+  container.className = animate ? "container view-fade" : "container";
+  if (!st.city) {
+    document.getElementById("controlsSection").hidden = true;
+    const map = new Map(); lots.forEach(d => { if (!map.has(d.city)) map.set(d.city, []); map.get(d.city).push(d); });
+    const cities = Array.from(map.keys());
+    document.getElementById("resultCount").textContent = `共 ${cities.length} 縣市`;
+    container.innerHTML = `<div class="overview-nav"><a class="back-btn" href="${APP_BASE_URL}?page=sites" data-spa-view="sites">← 返回站點首頁</a></div><div class="city-grid">${cities.map(city => `<button type="button" class="city-card" data-city="${escapeHtml(city)}"><div class="city-card-top"><span class="city-name">${escapeHtml(city)}</span><span class="city-count-pill">${map.get(city).length} 場</span></div><div class="city-card-foot"><span>查看該縣市停車場</span><span>›</span></div></button>`).join("")}</div>`;
+    container.querySelectorAll(".city-card").forEach(c => c.addEventListener("click", () => navigateTo("other", c.dataset.city, true)));
+    return;
+  }
+  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("subControls").hidden = true; document.getElementById("primaryChips").innerHTML = "";
+  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回縣市總覽"; back.href = `${APP_BASE_URL}?page=other`; back.dataset.spaView = "other"; delete back.dataset.spaCity;
+  document.getElementById("currentViewTitle").textContent = st.city;
+  const list = lots.filter(d => d.city === st.city);
+  document.getElementById("resultCount").textContent = `共 ${list.length} 場`;
+  container.innerHTML = list.map(d => buildLotCardHtml(d, true)).join("");
+  container.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => { const lot = lots.find(x => x.id === Number(c.dataset.id)); if (lot) openModal(lot, true); }));
+}
+
+function renderSalaryView(animate) {
+  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("navRow").classList.add("no-bottom");
+  document.getElementById("primaryChips").innerHTML = ""; document.getElementById("subControls").hidden = true; document.getElementById("globalSearchBtn").hidden = true;
+  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites";
+  document.getElementById("currentViewTitle").textContent = "管理員薪資試算"; document.getElementById("currentViewSub").textContent = "（2FA 保護）";
+  const w = calcSalWelfareFee(SAL_BASE_SALARY), net = SAL_BASE_SALARY - 955 - 592 - SAL_GUARANTEE_FEE - w;
+  const container = document.getElementById("mainContainer"); container.className = animate ? "container salary-scope view-fade" : "container salary-scope";
+  container.innerHTML = `<div id="salAuthWrap" class="sal-auth-wrap"><div class="sal-auth-box"><h3 class="sal-auth-title">🔐 員工身分驗證</h3><div id="salStepBasic"><p class="sal-auth-desc">請輸入員工編號以驗證身分。</p><div class="sal-auth-field"><label class="sal-label" for="salAuthEmpId">員工編號</label><input class="sal-input" type="text" id="salAuthEmpId" inputmode="numeric"></div><button type="button" id="salAuthBtn" class="sal-btn sal-auth-btn" onclick="salCheckBasicAuth()">下一步</button></div><div id="salStepTotp" hidden><p class="sal-auth-desc" id="salTotpDesc"></p><div id="salSetupBox" class="sal-qr-box" hidden><div id="salQrCode"></div><div class="sal-secret-row"><span id="salSecretText"></span><button type="button" class="sal-btn sal-copy-btn" onclick="salCopySecret()">複製金鑰</button></div></div><div class="sal-auth-field"><label class="sal-label" for="salAuthTotp">6 位數驗證碼</label><input class="sal-input sal-totp-input" type="text" id="salAuthTotp" inputmode="numeric" maxlength="6"></div><button type="button" id="salTotpBtn" class="sal-btn sal-auth-btn" onclick="salVerifyTotpLogin()">驗證並進入</button><button type="button" class="sal-btn sal-auth-btn-sec" onclick="salBackToBasic()">返回上一步</button></div><div id="salAuthError" class="sal-auth-error" hidden></div></div></div><div id="salAppContent" hidden><div class="sal-card"><h2 class="sal-h2">📱 管理員薪資即時試算</h2><div class="sal-emp-info-wrap"><div id="salAvgInfo" class="sal-badge" hidden></div><div id="salSpecialLeaveBadge" class="sal-badge-leave" hidden></div></div></div><div class="sal-card"><div class="sal-row"><span>固定基本薪資</span><span class="sal-plus">+ $${SAL_BASE_SALARY.toLocaleString()}</span></div><div class="sal-row"><span>福利金</span><span class="sal-minus" id="salResWelfare">- $${w.toLocaleString()}</span></div><div class="sal-total-box"><span class="sal-total-label">實發合計</span><span class="sal-total-val" id="salResTotal">$${net.toLocaleString()}</span></div></div><button type="button" class="sal-confirm-btn" id="salCopyBtn" onclick="salCopyResult()">📋 確定複製</button></div>`;
+}
+
+function salShowAuthError(m){const e=document.getElementById("salAuthError");e.textContent=m;e.hidden=false;}
+function salBackToBasic(){salState.pendingSecret="";document.getElementById("salStepTotp").hidden=true;document.getElementById("salStepBasic").hidden=false;}
+function salCopySecret(){copyText(document.getElementById("salSecretText").textContent,"已複製金鑰！",true);}
+function salCheckBasicAuth(){const id=document.getElementById("salAuthEmpId").value.trim();if(!id)return salShowAuthError("請輸入員工編號");google.script.run.withSuccessHandler(r=>{if(!r||!r.success)return salShowAuthError((r&&r.message)||"驗證失敗");document.getElementById("salStepBasic").hidden=true;document.getElementById("salStepTotp").hidden=false;if(r.needSetup){salState.pendingSecret=r.secret;document.getElementById("salSetupBox").hidden=false;document.getElementById("salSecretText").textContent=r.secret;const q=document.getElementById("salQrCode");q.innerHTML="";if(typeof QRCode!=="undefined")new QRCode(q,{text:r.otpauthUrl,width:150,height:150});}}).withFailureHandler(()=>salShowAuthError("連線失敗")).checkEmployeeAuth(id);}
+function salVerifyTotpLogin(){const id=document.getElementById("salAuthEmpId").value.trim().toUpperCase(),c=document.getElementById("salAuthTotp").value.trim();if(c.length!==6)return salShowAuthError("請輸入 6 位數驗證碼");google.script.run.withSuccessHandler(r=>{if(!r||!r.found)return salShowAuthError((r&&r.message)||"驗證失敗");salState.loggedIn=true;salState.sessionToken=r.sessionToken||"";salState.loginEmpId=r.empId||id;salState.currentEmpName=r.empName||"";salState.latestYm=r.latestYm||"";salState.specialLeaveHours=r.specialLeaveHours;salState.specialLeaveUpdatedAt=r.specialLeaveUpdatedAt||"";document.getElementById("salAuthWrap").hidden=true;document.getElementById("salAppContent").hidden=false;document.getElementById("salAvgInfo").hidden=false;document.getElementById("salAvgInfo").textContent=`${r.empName} (${id})｜${r.latestYm}月`;}).withFailureHandler(()=>salShowAuthError("連線失敗")).verifyTotpAndLogin(id,c,salState.pendingSecret);}
+function salCopyResult(){copyText(`【管理員薪資試算】\n員工：${salState.currentEmpName} (${salState.loginEmpId})\n實發合計：${document.getElementById("salResTotal").textContent}`,"已複製薪資試算內容！",true);}
+
+function renderCurrentView(a){if(appState.view==="sites")renderSitesView(a);else if(appState.view==="rates")renderRatesView(a);else if(appState.view==="other")renderOtherView(a);else if(appState.view==="salary")renderSalaryView(a);}
+function openModal(d,sc){appState.activeLot=d;appState.activeLotView=sc?"other":"rates";document.getElementById("modalTitle").textContent=d.name;document.getElementById("modalBody").innerHTML=`<div class="section-title">⏱️ 臨停費率</div><table class="detail-table"><tr><td>平日 / 假日</td><td>${fmtTempCardHtml(d.tempWeekday,d.tempWeekend)}</td></tr><tr><td>上限</td><td>${escapeHtml(fmtMax(d.tempWeekdayMax))} / ${escapeHtml(fmtMax(d.tempWeekendMax))}</td></tr></table><div class="section-title">📅 月租方案</div><table class="detail-table"><tr><td>全月月租（汽車）</td><td>${escapeHtml(fmtMoney(d.monthCar))}</td></tr><tr><td>適用里別</td><td>${escapeHtml(d.villages)}</td></tr></table>`;document.getElementById("modalOverlay").classList.add("open");}
+function closeModal(){document.getElementById("modalOverlay").classList.remove("open");}
+function copyActiveLot(){const d=appState.activeLot;if(!d)return;copyText(`【${d.name}】臨停 ${fmtTempCardHtml(d.tempWeekday,d.tempWeekend)}｜月租 ${fmtMoney(d.monthCar)}`,"已複製費率資訊！",true);}
+
+document.addEventListener("click",e=>{const link=e.target.closest("a[data-spa-view]");if(!link||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();navigateTo(link.dataset.spaView,link.dataset.spaCity||null,true);});
+document.getElementById("searchInput").addEventListener("input",e=>{appState[appState.view].search=e.target.value;document.getElementById("clearSearch").hidden=!e.target.value;renderCurrentView(false);});
+document.getElementById("clearSearch").addEventListener("click",()=>{document.getElementById("searchInput").value="";appState[appState.view].search="";renderCurrentView(false);});
+document.getElementById("refreshBtn").addEventListener("click",()=>{dataCache[appState.view].loaded=false;navigateTo(appState.view,appState.other.city,false);});
+document.getElementById("closeModal").addEventListener("click",closeModal);
+document.getElementById("copyBtn").addEventListener("click",copyActiveLot);
+window.addEventListener("popstate",e=>{if(e.state&&e.state.view)navigateTo(e.state.view,e.state.city||null,false);});
+window.addEventListener("beforeunload",()=>{if(activeDutyAdminToken)try{google.script.run.apiLogoutAdmin({adminToken:activeDutyAdminToken});}catch(e){}if(activeCheckinAdminToken)try{google.script.run.ciAdminLogout({adminToken:activeCheckinAdminToken});}catch(e){}});
+
+(function bootstrap(){
+  const startView=appState.view;
+  pushHistoryState({view:startView,city:null},true);
+  navigateTo(startView,null,false).then(()=>{
+    setTimeout(()=>{["sites","rates","other","dutylog","checkin"].forEach(v=>{if(!dataCache[v].loaded)fetchViewData(v).catch(()=>{});});},800);
+  });
+})();
+</script>
 </body>
 </html>
