@@ -58,8 +58,22 @@
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   }
   .brand-title {
-    display: flex; align-items: center; gap: 10px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   }
+  .btn-portal-back {
+    display: none;
+    align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.32);
+    background: rgba(255,255,255,0.14);
+    color: #fff; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn-portal-back:hover {
+    background: rgba(255,255,255,0.24); border-color: rgba(255,255,255,0.5);
+  }
+  .btn-portal-back.show { display: inline-flex; }
   .brand-badge {
     width: 38px; height: 38px; border-radius: 9px;
     background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
@@ -881,6 +895,7 @@
   <div class="header-inner">
     <div class="brand-row">
       <div class="brand-title">
+        <button id="btnPortalBack" type="button" class="btn-portal-back" onclick="goPortalHome()">← 返回站點首頁</button>
         <h1>留駐服務日誌系統</h1>
       </div>
       <div class="header-status">
@@ -1407,6 +1422,11 @@
 // === SPA iframe postMessage 橋接層（僅在嵌入站點 SPA 時啟用，不影響原版排版與功能） ===
 (function() {
   if (window.parent === window) return;
+  window.goPortalHome = function() {
+    window.parent.postMessage({ __dutyCmd: 'goHome' }, '*');
+  };
+  var backBtn = document.getElementById('btnPortalBack');
+  if (backBtn) backBtn.classList.add('show');
   if (typeof window.google !== 'undefined' && window.google && window.google.script && window.google.script.run) return;
   var seq = 0;
   var pending = {};
