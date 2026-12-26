@@ -254,10 +254,13 @@ let IS_GITHUB_PAGES_MODE = false;
   .salary-scope .sal-badge-leave.negative { background: #fce8e6; color: #c5221f; }
   .salary-scope .sal-badge-leave.empty { background: #f1f3f4; color: #5f6368; }
   .salary-scope .sal-manager-bar { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+  .salary-scope .sal-manager-label { font-size: 12px; font-weight: 700; color: #0f766e; margin-bottom: 6px; display: block; }
   .salary-scope .sal-search-row { display: flex; gap: 8px; }
-  .salary-scope .sal-btn-query { background: #0f766e; padding: 0 16px; font-size: 14px; }
+  .salary-scope .sal-search-row .sal-input { flex: 1; padding: 10px 12px; font-size: 15px; }
+  .salary-scope .sal-btn-query { background: #0f766e; padding: 0 16px; font-size: 14px; white-space: nowrap; }
   .salary-scope .sal-btn-reset-self { margin-top: 8px; width: 100%; padding: 9px; font-size: 13px; background: #f1f3f4; color: #333; }
   .salary-scope .sal-query-error { font-size: 12px; color: #c5221f; margin-top: 6px; }
+  .salary-scope .sal-qr-box #salQrCode { display: inline-block; padding: 8px; background: #fff; border-radius: 8px; margin-bottom: 10px; }
   .salary-scope .sal-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
   .salary-scope .sal-tab-btn { flex: 1; padding: 11px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid #d0d7de; background: #fff; color: #555; cursor: pointer; }
   .salary-scope .sal-tab-btn.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
@@ -278,6 +281,7 @@ let IS_GITHUB_PAGES_MODE = false;
   .salary-scope .sal-h-unit { font-size: 12px; color: #666; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
   .salary-scope .sal-h-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
   .salary-scope .sal-h-item { display: flex; justify-content: space-between; }
+  .salary-scope .sal-h-item span:first-child { color: #666; }
   .salary-scope .sal-empty-msg { text-align: center; color: #888; padding: 24px 0; }
 </style>
 </head>
@@ -839,19 +843,376 @@ function renderOtherView(animate) {
 function renderSalaryView(animate) {
   document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("navRow").classList.add("no-bottom");
   document.getElementById("primaryChips").innerHTML = ""; document.getElementById("subControls").hidden = true; document.getElementById("globalSearchBtn").hidden = true;
-  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites";
+  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites"; delete back.dataset.spaCity;
   document.getElementById("currentViewTitle").textContent = "管理員薪資試算"; document.getElementById("currentViewSub").textContent = "（2FA 保護）";
-  const w = calcSalWelfareFee(SAL_BASE_SALARY), net = SAL_BASE_SALARY - 955 - 592 - SAL_GUARANTEE_FEE - w;
+  document.getElementById("resultCount").textContent = salState.loggedIn ? "已驗證" : "2FA 保護";
+  const w = calcSalWelfareFee(SAL_BASE_SALARY), net = SAL_BASE_SALARY - salState.currentLaborFee - salState.currentNhiFee - SAL_GUARANTEE_FEE - w;
   const container = document.getElementById("mainContainer"); container.className = animate ? "container salary-scope view-fade" : "container salary-scope";
-  container.innerHTML = `<div id="salAuthWrap" class="sal-auth-wrap"><div class="sal-auth-box"><h3 class="sal-auth-title">🔐 員工身分驗證</h3><div id="salStepBasic"><p class="sal-auth-desc">請輸入員工編號以驗證身分。</p><div class="sal-auth-field"><label class="sal-label" for="salAuthEmpId">員工編號</label><input class="sal-input" type="text" id="salAuthEmpId" inputmode="numeric"></div><button type="button" id="salAuthBtn" class="sal-btn sal-auth-btn" onclick="salCheckBasicAuth()">下一步</button></div><div id="salStepTotp" hidden><p class="sal-auth-desc" id="salTotpDesc"></p><div id="salSetupBox" class="sal-qr-box" hidden><div id="salQrCode"></div><div class="sal-secret-row"><span id="salSecretText"></span><button type="button" class="sal-btn sal-copy-btn" onclick="salCopySecret()">複製金鑰</button></div></div><div class="sal-auth-field"><label class="sal-label" for="salAuthTotp">6 位數驗證碼</label><input class="sal-input sal-totp-input" type="text" id="salAuthTotp" inputmode="numeric" maxlength="6"></div><button type="button" id="salTotpBtn" class="sal-btn sal-auth-btn" onclick="salVerifyTotpLogin()">驗證並進入</button><button type="button" class="sal-btn sal-auth-btn-sec" onclick="salBackToBasic()">返回上一步</button></div><div id="salAuthError" class="sal-auth-error" hidden></div></div></div><div id="salAppContent" hidden><div class="sal-card"><h2 class="sal-h2">📱 管理員薪資即時試算</h2><div class="sal-emp-info-wrap"><div id="salAvgInfo" class="sal-badge" hidden></div><div id="salSpecialLeaveBadge" class="sal-badge-leave" hidden></div></div></div><div class="sal-card"><div class="sal-row"><span>固定基本薪資</span><span class="sal-plus">+ $${SAL_BASE_SALARY.toLocaleString()}</span></div><div class="sal-row"><span>福利金</span><span class="sal-minus" id="salResWelfare">- $${w.toLocaleString()}</span></div><div class="sal-total-box"><span class="sal-total-label">實發合計</span><span class="sal-total-val" id="salResTotal">$${net.toLocaleString()}</span></div></div><button type="button" class="sal-confirm-btn" id="salCopyBtn" onclick="salCopyResult()">📋 確定複製</button></div>`;
+  container.innerHTML = `
+    <div id="salAuthWrap" class="sal-auth-wrap"${salState.loggedIn ? " hidden" : ""}>
+      <div class="sal-auth-box">
+        <h3 class="sal-auth-title">🔐 員工身分驗證</h3>
+        <div id="salStepBasic">
+          <p class="sal-auth-desc">請輸入員工編號以驗證身分，通過後即可進行 Google Authenticator 驗證。</p>
+          <div class="sal-auth-field">
+            <label class="sal-label" for="salAuthEmpId">員工編號</label>
+            <input class="sal-input" type="text" id="salAuthEmpId" inputmode="numeric" onkeydown="if(event.key==='Enter')salCheckBasicAuth()">
+          </div>
+          <button type="button" id="salAuthBtn" class="sal-btn sal-auth-btn" onclick="salCheckBasicAuth()">下一步</button>
+        </div>
+        <div id="salStepTotp" hidden>
+          <p class="sal-auth-desc" id="salTotpDesc"></p>
+          <div id="salSetupBox" class="sal-qr-box" hidden>
+            <div id="salQrCode"></div>
+            <div style="font-size:12px;color:#475569;margin-bottom:4px;">若使用同一支手機操作，請複製下方金鑰並在 Google Authenticator 選擇「輸入設定金鑰」：</div>
+            <div class="sal-secret-row">
+              <span id="salSecretText" style="font-family:monospace;font-weight:700;word-break:break-all;"></span>
+              <button type="button" class="sal-btn sal-copy-btn" onclick="salCopySecret()">複製金鑰</button>
+            </div>
+          </div>
+          <div class="sal-auth-field">
+            <label class="sal-label" for="salAuthTotp">Google Authenticator 6 位數驗證碼</label>
+            <input class="sal-input sal-totp-input" type="text" id="salAuthTotp" inputmode="numeric" maxlength="6" onkeydown="if(event.key==='Enter')salVerifyTotpLogin()">
+          </div>
+          <button type="button" id="salTotpBtn" class="sal-btn sal-auth-btn" onclick="salVerifyTotpLogin()">驗證並進入</button>
+          <button type="button" class="sal-btn sal-auth-btn-sec" onclick="salBackToBasic()">返回上一步</button>
+        </div>
+        <div id="salAuthError" class="sal-auth-error" hidden></div>
+      </div>
+    </div>
+
+    <div id="salAppContent"${salState.loggedIn ? "" : " hidden"}>
+      <div class="sal-card">
+        <h2 class="sal-h2">📱 管理員薪資即時試算</h2>
+        <div class="sal-emp-info-wrap">
+          <div id="salAvgInfo" class="sal-badge" hidden></div>
+          <div id="salSpecialLeaveBadge" class="sal-badge-leave" hidden></div>
+        </div>
+        <div id="salManagerBar" class="sal-manager-bar" hidden>
+          <span class="sal-manager-label" id="salManagerLabel">🔎 查詢模式：切換查詢其他員工</span>
+          <div class="sal-search-row">
+            <input class="sal-input" type="text" id="salQueryEmpInput" placeholder="輸入員工編號" onkeydown="if(event.key==='Enter')salSearchOtherEmp()">
+            <button type="button" id="salQueryEmpBtn" class="sal-btn sal-btn-query" onclick="salSearchOtherEmp()">查詢</button>
+          </div>
+          <div id="salQueryError" class="sal-query-error" hidden></div>
+          <button type="button" id="salBackToSelfBtn" class="sal-btn sal-btn-reset-self" onclick="salBackToSelf()" hidden>↩ 回到我的薪資</button>
+        </div>
+      </div>
+
+      <div class="sal-tabs">
+        <button type="button" class="sal-tab-btn active" id="salTabBtnCalc" onclick="salSwitchTab('calc')">🧮 即時試算</button>
+        <button type="button" class="sal-tab-btn" id="salTabBtnHist" onclick="salSwitchTab('hist')">📜 歷史薪資</button>
+      </div>
+
+      <div id="salTabCalc">
+        <div class="sal-card">
+          <div class="sal-field">
+            <label class="sal-label" for="salOtDays">加班天數 <span class="sal-hint">(1天 $${SAL_OT_RATE.toLocaleString()}，最多 4 天)</span></label>
+            <input class="sal-input" type="number" id="salOtDays" value="0" min="0" max="4" step="1" inputmode="numeric" oninput="salCalculate()">
+          </div>
+          <div class="sal-field">
+            <label class="sal-label" for="salSickDays">病假天數 <span class="sal-hint">(半薪扣款 $${SAL_SICK_RATE.toLocaleString()} / 天)</span></label>
+            <input class="sal-input" type="number" id="salSickDays" value="0" min="0" step="1" inputmode="numeric" oninput="salCalculate()">
+          </div>
+          <div class="sal-field" style="margin-bottom:0;">
+            <label class="sal-label" for="salOtherAllowance">其它加給 <span class="sal-hint">(併入加班費計算，預設 $0)</span></label>
+            <input class="sal-input" type="number" id="salOtherAllowance" value="0" min="0" step="100" inputmode="numeric" oninput="salCalculate()">
+          </div>
+        </div>
+
+        <div class="sal-card">
+          <div class="sal-row"><span>固定基本薪資</span><span class="sal-plus">+ $${SAL_BASE_SALARY.toLocaleString()}</span></div>
+          <div class="sal-row"><span>加班費（含其它加給）</span><span class="sal-plus" id="salResOt">+ $0</span></div>
+          <div class="sal-row"><span>應扣病假半薪</span><span class="sal-minus" id="salResSick">- $0</span></div>
+          <div class="sal-row"><span>應扣勞保費 <span class="sal-hint" id="salLaborYmHint"></span></span><span class="sal-minus" id="salResLabor">- $${salState.currentLaborFee.toLocaleString()}</span></div>
+          <div class="sal-row"><span>應扣健保費 <span class="sal-hint" id="salNhiYmHint"></span></span><span class="sal-minus" id="salResNhi">- $${salState.currentNhiFee.toLocaleString()}</span></div>
+          <div class="sal-row"><span>人事保證險 (固定)</span><span class="sal-minus">- $${SAL_GUARANTEE_FEE.toLocaleString()}</span></div>
+          <div class="sal-row"><span>福利金 ((薪資 - 1,800) × 0.5%)</span><span class="sal-minus" id="salResWelfare">- $${w.toLocaleString()}</span></div>
+          <div class="sal-total-box">
+            <span class="sal-total-label">實發合計</span>
+            <span class="sal-total-val" id="salResTotal">$${net.toLocaleString()}</span>
+          </div>
+        </div>
+
+        <button type="button" class="sal-confirm-btn" id="salCopyBtn" onclick="salCopyResult()">📋 確定複製</button>
+      </div>
+
+      <div id="salTabHist" hidden>
+        <div class="sal-card">
+          <div class="sal-history-header">
+            <strong style="font-size:15px;">歷史發薪明細</strong>
+            <select class="sal-select" id="salHistoryLimit" onchange="salRenderHistory()">
+              <option value="3" selected>顯示近 3 個月</option>
+              <option value="6">顯示近 6 個月</option>
+              <option value="99">顯示全部月份</option>
+            </select>
+          </div>
+          <div id="salHistoryList"><div class="sal-empty-msg">尚無資料</div></div>
+        </div>
+      </div>
+    </div>`;
+
+  if (salState.loggedIn && salState.selfData) {
+    salUpdateManagerBar();
+    const curData = (salState.currentEmpId && salState.currentEmpId !== salState.loginEmpId) ? {
+      empId: salState.currentEmpId,
+      empName: salState.currentEmpName,
+      latestYm: salState.latestYm,
+      laborFee: salState.currentLaborFee,
+      nhiFee: salState.currentNhiFee,
+      specialLeaveHours: salState.specialLeaveHours,
+      specialLeaveUpdatedAt: salState.specialLeaveUpdatedAt,
+      history: salState.history
+    } : salState.selfData;
+    salApplyEmployeeData(curData.empId || salState.loginEmpId, curData);
+    salSwitchTab(salState.activeTab || "calc");
+    const backSelfBtn = document.getElementById("salBackToSelfBtn");
+    if (backSelfBtn) backSelfBtn.hidden = !(salState.currentEmpId && salState.currentEmpId !== salState.loginEmpId);
+  }
 }
 
-function salShowAuthError(m){const e=document.getElementById("salAuthError");e.textContent=m;e.hidden=false;}
-function salBackToBasic(){salState.pendingSecret="";document.getElementById("salStepTotp").hidden=true;document.getElementById("salStepBasic").hidden=false;}
-function salCopySecret(){copyText(document.getElementById("salSecretText").textContent,"已複製金鑰！",true);}
-function salCheckBasicAuth(){const id=document.getElementById("salAuthEmpId").value.trim();if(!id)return salShowAuthError("請輸入員工編號");google.script.run.withSuccessHandler(r=>{if(!r||!r.success)return salShowAuthError((r&&r.message)||"驗證失敗");document.getElementById("salStepBasic").hidden=true;document.getElementById("salStepTotp").hidden=false;if(r.needSetup){salState.pendingSecret=r.secret;document.getElementById("salSetupBox").hidden=false;document.getElementById("salSecretText").textContent=r.secret;const q=document.getElementById("salQrCode");q.innerHTML="";if(typeof QRCode!=="undefined")new QRCode(q,{text:r.otpauthUrl,width:150,height:150});}}).withFailureHandler(()=>salShowAuthError("連線失敗")).checkEmployeeAuth(id);}
-function salVerifyTotpLogin(){const id=document.getElementById("salAuthEmpId").value.trim().toUpperCase(),c=document.getElementById("salAuthTotp").value.trim();if(c.length!==6)return salShowAuthError("請輸入 6 位數驗證碼");google.script.run.withSuccessHandler(r=>{if(!r||!r.found)return salShowAuthError((r&&r.message)||"驗證失敗");salState.loggedIn=true;salState.sessionToken=r.sessionToken||"";salState.loginEmpId=r.empId||id;salState.currentEmpName=r.empName||"";salState.latestYm=r.latestYm||"";salState.specialLeaveHours=r.specialLeaveHours;salState.specialLeaveUpdatedAt=r.specialLeaveUpdatedAt||"";document.getElementById("salAuthWrap").hidden=true;document.getElementById("salAppContent").hidden=false;document.getElementById("salAvgInfo").hidden=false;document.getElementById("salAvgInfo").textContent=`${r.empName} (${id})｜${r.latestYm}月`;}).withFailureHandler(()=>salShowAuthError("連線失敗")).verifyTotpAndLogin(id,c,salState.pendingSecret);}
-function salCopyResult(){copyText(`【管理員薪資試算】\n員工：${salState.currentEmpName} (${salState.loginEmpId})\n實發合計：${document.getElementById("salResTotal").textContent}`,"已複製薪資試算內容！",true);}
+function salShowAuthError(m){const e=document.getElementById("salAuthError");if(!e)return;e.textContent=m;e.hidden=false;}
+function salBackToBasic(){salState.pendingSecret="";const err=document.getElementById("salAuthError");if(err)err.hidden=true;document.getElementById("salStepTotp").hidden=true;document.getElementById("salStepBasic").hidden=false;document.getElementById("salAuthEmpId").focus();}
+function salCopySecret(){const s=document.getElementById("salSecretText").textContent;if(s)copyText(s,"已複製金鑰！請開啟 Google Authenticator 貼上設定金鑰。",true);}
+
+function salCheckBasicAuth(){
+  const inp=document.getElementById("salAuthEmpId"), btn=document.getElementById("salAuthBtn"), err=document.getElementById("salAuthError");
+  const id=inp.value.trim();
+  if(!id){salShowAuthError("請先輸入員工編號");inp.focus();return;}
+  err.hidden=true; btn.disabled=true; btn.textContent="確認中...";
+  google.script.run.withSuccessHandler(r=>{
+    btn.disabled=false; btn.textContent="下一步";
+    if(!r||!r.success)return salShowAuthError((r&&r.message)||"驗證失敗，請確認員工編號後再試。");
+    document.getElementById("salStepBasic").hidden=true;
+    document.getElementById("salStepTotp").hidden=false;
+    document.getElementById("salAuthTotp").value="";
+    const desc=document.getElementById("salTotpDesc"), setupBox=document.getElementById("salSetupBox");
+    if(r.needSetup){
+      salState.pendingSecret=r.secret||"";
+      desc.textContent=`${r.empName||""} 您好，首次使用請先以 Google Authenticator 綁定，再輸入 6 位數驗證碼：`;
+      setupBox.hidden=false;
+      document.getElementById("salSecretText").textContent=r.secret||"";
+      const q=document.getElementById("salQrCode"); q.innerHTML="";
+      if(typeof QRCode!=="undefined" && r.otpauthUrl) new QRCode(q,{text:r.otpauthUrl,width:150,height:150});
+    }else{
+      salState.pendingSecret="";
+      desc.textContent=`${r.empName||""} 您好，請開啟 Google Authenticator 輸入 6 位數動態驗證碼：`;
+      setupBox.hidden=true;
+    }
+    document.getElementById("salAuthTotp").focus();
+  }).withFailureHandler(()=>{btn.disabled=false;btn.textContent="下一步";salShowAuthError("系統連線失敗，請稍後再試。");}).checkEmployeeAuth(id);
+}
+
+function salVerifyTotpLogin(){
+  const id=document.getElementById("salAuthEmpId").value.trim().toUpperCase();
+  const c=document.getElementById("salAuthTotp").value.trim();
+  const btn=document.getElementById("salTotpBtn"), err=document.getElementById("salAuthError");
+  if(c.length!==6){salShowAuthError("請輸入完整的 6 位數驗證碼");document.getElementById("salAuthTotp").focus();return;}
+  err.hidden=true; btn.disabled=true; btn.textContent="驗證中...";
+  google.script.run.withSuccessHandler(r=>{
+    btn.disabled=false; btn.textContent="驗證並進入";
+    if(!r||!r.found)return salShowAuthError((r&&r.message)||"驗證失敗，請確認驗證碼後再試。");
+    salState.loggedIn=true;
+    salState.sessionToken=r.sessionToken||"";
+    salState.loginEmpId=r.empId||id;
+    salState.selfData=r;
+    salState.roleLevel=Number(r.roleLevel)||0;
+    salState.activeTab="calc";
+    document.getElementById("resultCount").textContent="已驗證";
+    document.getElementById("salAuthWrap").hidden=true;
+    document.getElementById("salAppContent").hidden=false;
+    salUpdateManagerBar();
+    document.getElementById("salQueryEmpInput").value="";
+    document.getElementById("salQueryError").hidden=true;
+    document.getElementById("salBackToSelfBtn").hidden=true;
+    salApplyEmployeeData(salState.loginEmpId,r);
+    salSwitchTab("calc");
+  }).withFailureHandler(()=>{btn.disabled=false;btn.textContent="驗證並進入";salShowAuthError("系統連線失敗，請稍後再試。");}).verifyTotpAndLogin(id,c,salState.pendingSecret);
+}
+
+function salUpdateManagerBar(){
+  const bar=document.getElementById("salManagerBar"), lbl=document.getElementById("salManagerLabel");
+  if(!bar||!lbl)return;
+  if(salState.roleLevel===1){
+    lbl.textContent="🔎 主管查詢模式：可查詢所有員工薪資";
+    bar.hidden=false;
+  }else if(salState.roleLevel===2){
+    lbl.textContent="🔎 幹部查詢模式：可查詢員工薪資（不含主管）";
+    bar.hidden=false;
+  }else{
+    bar.hidden=true;
+  }
+}
+
+function salSearchOtherEmp(){
+  const inp=document.getElementById("salQueryEmpInput"), btn=document.getElementById("salQueryEmpBtn"), errEl=document.getElementById("salQueryError");
+  const targetId=inp.value.trim().toUpperCase();
+  if(!targetId){errEl.textContent="請輸入要查詢的員工編號";errEl.hidden=false;return;}
+  errEl.hidden=true; btn.disabled=true; btn.textContent="查詢中...";
+
+  const onDone = r => {
+    btn.disabled=false; btn.textContent="查詢";
+    if(!r||!r.found){errEl.textContent=(r&&r.message)||"查無此員工資料";errEl.hidden=false;return;}
+    const resolvedId=r.empId||targetId;
+    salApplyEmployeeData(resolvedId,r);
+    document.getElementById("salBackToSelfBtn").hidden=(resolvedId===salState.loginEmpId);
+  };
+  const onFail = () => {
+    btn.disabled=false; btn.textContent="查詢";
+    errEl.textContent="連線失敗，請稍後再試。"; errEl.hidden=false;
+  };
+
+  // 相容不同後端簽章：優先傳 (loginEmpId, targetId, sessionToken)，若後端預期 (sessionToken, targetId) 則自動重試
+  google.script.run.withSuccessHandler(r=>{
+    if(r && !r.found && salState.sessionToken && /token|權限|驗證|登入|session/i.test(String(r.message||""))){
+      google.script.run.withSuccessHandler(onDone).withFailureHandler(onFail).queryOtherEmployee(salState.sessionToken,targetId);
+      return;
+    }
+    onDone(r);
+  }).withFailureHandler(()=>{
+    if(salState.sessionToken){
+      google.script.run.withSuccessHandler(onDone).withFailureHandler(onFail).queryOtherEmployee(salState.sessionToken,targetId);
+    }else{
+      onFail();
+    }
+  }).queryOtherEmployee(salState.loginEmpId,targetId,salState.sessionToken);
+}
+
+function salBackToSelf(){
+  if(!salState.selfData)return;
+  document.getElementById("salQueryEmpInput").value="";
+  document.getElementById("salQueryError").hidden=true;
+  document.getElementById("salBackToSelfBtn").hidden=true;
+  salApplyEmployeeData(salState.loginEmpId,salState.selfData);
+}
+
+function salApplyEmployeeData(empId,res){
+  salState.currentEmpId=empId;
+  salState.currentEmpName=res.empName||"";
+  salState.latestYm=res.latestYm||"";
+  salState.currentLaborFee=Number.isFinite(Number(res.laborFee))?Number(res.laborFee):955;
+  salState.currentNhiFee=Number.isFinite(Number(res.nhiFee))?Number(res.nhiFee):592;
+  salState.specialLeaveHours=res.specialLeaveHours;
+  salState.specialLeaveUpdatedAt=res.specialLeaveUpdatedAt||"";
+  salState.history=Array.isArray(res.history)?res.history:[];
+
+  const infoBox=document.getElementById("salAvgInfo");
+  infoBox.hidden=false;
+  infoBox.textContent=`${salState.currentEmpName} (${salState.currentEmpId})｜依 ${salState.latestYm} 月載入（共 ${salState.history.length} 期紀錄）`;
+
+  const leaveBox=document.getElementById("salSpecialLeaveBadge");
+  leaveBox.hidden=false;
+  if(salState.specialLeaveHours!==null && salState.specialLeaveHours!==undefined && String(salState.specialLeaveHours).trim()!==""){
+    const numVal=Number(salState.specialLeaveHours);
+    leaveBox.className=(Number.isFinite(numVal) && numVal<0)?"sal-badge-leave negative":"sal-badge-leave";
+    const upd=salState.specialLeaveUpdatedAt?`（更新：${salState.specialLeaveUpdatedAt}）`:"";
+    leaveBox.textContent=`🌴 剩餘特休：${salState.specialLeaveHours} 小時${upd}`;
+  }else{
+    leaveBox.className="sal-badge-leave empty";
+    leaveBox.textContent="🌴 特休資料：查無紀錄";
+  }
+
+  document.getElementById("salLaborYmHint").textContent=salState.latestYm?`(${salState.latestYm}月)`:"";
+  document.getElementById("salNhiYmHint").textContent=salState.latestYm?`(${salState.latestYm}月)`:"";
+  salCalculate();
+  salRenderHistory();
+}
+
+function salSwitchTab(tab){
+  const isCalc=(tab==="calc");
+  salState.activeTab=isCalc?"calc":"hist";
+  document.getElementById("salTabCalc").hidden=!isCalc;
+  document.getElementById("salTabHist").hidden=isCalc;
+  document.getElementById("salTabBtnCalc").className=isCalc?"sal-tab-btn active":"sal-tab-btn";
+  document.getElementById("salTabBtnHist").className=isCalc?"sal-tab-btn":"sal-tab-btn active";
+}
+
+function salCalculate(){
+  const otEl=document.getElementById("salOtDays"), sickEl=document.getElementById("salSickDays"), allowEl=document.getElementById("salOtherAllowance");
+  let otDays=parseInt(otEl.value,10)||0;
+  if(otDays<0)otDays=0;
+  if(otDays>4){otDays=4;otEl.value=4;}
+  let sickDays=parseInt(sickEl.value,10)||0;
+  if(sickDays<0)sickDays=0;
+  const otherAllow=parseInt(allowEl.value,10)||0;
+
+  const otTotal=Math.round(otDays*SAL_OT_RATE+otherAllow);
+  const sickDeduction=Math.round(sickDays*SAL_SICK_RATE);
+  const welfareFee=calcSalWelfareFee(SAL_BASE_SALARY);
+  const netTotal=SAL_BASE_SALARY+otTotal-sickDeduction-salState.currentLaborFee-salState.currentNhiFee-SAL_GUARANTEE_FEE-welfareFee;
+
+  document.getElementById("salResOt").textContent=`+ $${otTotal.toLocaleString()}`;
+  document.getElementById("salResSick").textContent=`- $${sickDeduction.toLocaleString()}`;
+  document.getElementById("salResLabor").textContent=`- $${salState.currentLaborFee.toLocaleString()}`;
+  document.getElementById("salResNhi").textContent=`- $${salState.currentNhiFee.toLocaleString()}`;
+  document.getElementById("salResWelfare").textContent=`- $${welfareFee.toLocaleString()}`;
+  document.getElementById("salResTotal").textContent=`$${netTotal.toLocaleString()}`;
+}
+
+function salRenderHistory(){
+  const container=document.getElementById("salHistoryList");
+  if(!container)return;
+  if(!salState.history || salState.history.length===0){
+    container.innerHTML='<div class="sal-empty-msg">尚無資料</div>';
+    return;
+  }
+  const limit=parseInt(document.getElementById("salHistoryLimit").value,10)||3;
+  const list=salState.history.slice(0,limit);
+  container.innerHTML=list.map(item=>{
+    const sickHtml=item.sickFee>0?`<div class="sal-h-item"><span>病假扣款</span><span class="sal-minus">-$${Number(item.sickFee).toLocaleString()}</span></div>`:"";
+    const otherHtml=item.otherDiff!==0?`<div class="sal-h-item"><span>其他加扣</span><span class="${item.otherDiff>0?"sal-plus":"sal-minus"}">${item.otherDiff>0?"+":"-"}$${Math.abs(Number(item.otherDiff)).toLocaleString()}</span></div>`:"";
+    return `<div class="sal-h-card">
+      <div class="sal-h-top">
+        <span class="sal-h-ym">${escapeHtml(item.ymStr)} 月</span>
+        <span class="sal-h-total">實領 $${Number(item.totalPay||0).toLocaleString()}</span>
+      </div>
+      <div class="sal-h-unit">服務單位：${escapeHtml(item.unit||"無紀錄")}</div>
+      <div class="sal-h-grid">
+        <div class="sal-h-item"><span>薪資</span><span>$${Number(item.basePay||0).toLocaleString()}</span></div>
+        <div class="sal-h-item"><span>加班費</span><span class="sal-plus">+$${Number(item.otPay||0).toLocaleString()}</span></div>
+        <div class="sal-h-item"><span>勞保費</span><span class="sal-minus">-$${Number(item.laborFee||0).toLocaleString()}</span></div>
+        <div class="sal-h-item"><span>健保費</span><span class="sal-minus">-$${Number(item.nhiFee||0).toLocaleString()}</span></div>
+        <div class="sal-h-item"><span>福利金</span><span class="sal-minus">-$${Number(item.welfareFee||0).toLocaleString()}</span></div>
+        <div class="sal-h-item"><span>保證險</span><span class="sal-minus">-$${Number(item.guaranteeFee||0).toLocaleString()}</span></div>
+        ${sickHtml}${otherHtml}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function salCopyResult(){
+  let otDays=parseInt(document.getElementById("salOtDays").value,10)||0;
+  if(otDays<0)otDays=0; if(otDays>4)otDays=4;
+  let sickDays=parseInt(document.getElementById("salSickDays").value,10)||0;
+  if(sickDays<0)sickDays=0;
+  const otherAllow=parseInt(document.getElementById("salOtherAllowance").value,10)||0;
+  const otTotal=Math.round(otDays*SAL_OT_RATE+otherAllow);
+  const sickDeduction=Math.round(sickDays*SAL_SICK_RATE);
+  const welfareFee=calcSalWelfareFee(SAL_BASE_SALARY);
+  const netTotal=SAL_BASE_SALARY+otTotal-sickDeduction-salState.currentLaborFee-salState.currentNhiFee-SAL_GUARANTEE_FEE-welfareFee;
+  const ymText=salState.latestYm?`（依 ${salState.latestYm} 月勞健保）`:"";
+  const lines=[
+    "【管理員薪資試算明細】",
+    `員工：${salState.currentEmpName} (${salState.currentEmpId})${ymText}`,
+    "────────────────",
+    `固定基本薪資：+ $${SAL_BASE_SALARY.toLocaleString()}`,
+    `加班費（${otDays}天，含其它加給 $${otherAllow.toLocaleString()}）：+ $${otTotal.toLocaleString()}`,
+    `應扣病假半薪（${sickDays}天）：- $${sickDeduction.toLocaleString()}`,
+    `應扣勞保費：- $${salState.currentLaborFee.toLocaleString()}`,
+    `應扣健保費：- $${salState.currentNhiFee.toLocaleString()}`,
+    `人事保證險：- $${SAL_GUARANTEE_FEE.toLocaleString()}`,
+    `福利金（(薪資 - 1,800) × 0.5%）：- $${welfareFee.toLocaleString()}`,
+    "────────────────",
+    `實發合計：$${netTotal.toLocaleString()}`
+  ];
+  copyText(lines.join("\n"),"已複製薪資試算內容！",true);
+  const btn=document.getElementById("salCopyBtn");
+  if(btn){
+    clearTimeout(salState.copyBtnTimer);
+    btn.classList.add("copied"); btn.textContent="✅ 已複製內容";
+    salState.copyBtnTimer=setTimeout(()=>{btn.classList.remove("copied");btn.textContent="📋 確定複製";},1800);
+  }
+}
 
 function renderCurrentView(a){if(appState.view==="sites")renderSitesView(a);else if(appState.view==="rates")renderRatesView(a);else if(appState.view==="other")renderOtherView(a);else if(appState.view==="salary")renderSalaryView(a);}
 function openModal(d,sc){appState.activeLot=d;appState.activeLotView=sc?"other":"rates";document.getElementById("modalTitle").textContent=d.name;document.getElementById("modalBody").innerHTML=`<div class="section-title">⏱️ 臨停費率</div><table class="detail-table"><tr><td>平日 / 假日</td><td>${fmtTempCardHtml(d.tempWeekday,d.tempWeekend)}</td></tr><tr><td>上限</td><td>${escapeHtml(fmtMax(d.tempWeekdayMax))} / ${escapeHtml(fmtMax(d.tempWeekendMax))}</td></tr></table><div class="section-title">📅 月租方案</div><table class="detail-table"><tr><td>全月月租（汽車）</td><td>${escapeHtml(fmtMoney(d.monthCar))}</td></tr><tr><td>適用里別</td><td>${escapeHtml(d.villages)}</td></tr></table>`;document.getElementById("modalOverlay").classList.add("open");}
