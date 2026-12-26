@@ -761,7 +761,7 @@ function renderIframeView(view, animate) {
   container.innerHTML = "";
   const frame = document.createElement("iframe");
   frame.className = "embed-iframe";
-  frame.setAttribute("allow", "camera; microphone; clipboard-read; clipboard-write");
+  frame.setAttribute("allow", "camera; microphone; clipboard-read; clipboard-write; web-share");
   activeEmbedFrame = frame;
   frame.srcdoc = dataCache[view].html;
   container.appendChild(frame);
