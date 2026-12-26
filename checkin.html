@@ -31,20 +31,21 @@
       color: var(--text);
       padding-bottom: 40px;
     }
-    /* Top Bar */
+    /* Top Bar — follows the parking-rate portal's blue gradient and typography. */
     .topbar {
       position: sticky; top: 0; z-index: 40;
-      background: #0f172a; color: #fff;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 14px; gap: 10px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.16);
+      background: linear-gradient(135deg, #1e3a8a 0%, #1a56db 100%); color: #fff;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      padding: 16px 16px 12px; gap: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
     }
-    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .topbar-title { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-left { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; flex: 1 1 auto; }
+    .topbar-title { font-size: 19px; font-weight: 700; letter-spacing: 0.5px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .btn-back-portal {
-      background: rgba(255,255,255,0.14); color: #fff; border: 0;
-      padding: 7px 11px; border-radius: 999px; font-size: 13px; font-weight: 600;
-      cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--primary-soft); color: var(--primary); border: 1px solid #bfdbfe;
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
     }
     .queue-pill {
       background: #f59e0b; color: #111827; font-size: 12px; font-weight: 700;
