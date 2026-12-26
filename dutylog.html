@@ -2299,19 +2299,47 @@ function renderMergeSheet() {
   });
   merged['天氣'] = uniqueWeathers.join('／');
 
+  const parseTimeToMin = tStr => {
+    const m = String(tStr || '').trim().match(/^(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    const h = Number(m[1]), min = Number(m[2]);
+    if (h < 0 || h > 24 || min < 0 || min > 59) return null;
+    return h * 60 + min;
+  };
+  const anchorMin = parseTimeToMin(formatTime24(merged['起始時']).text) ?? 480;
+
   const overflowWarnings = [];
   const items = [];
-  sources.forEach(src => {
+  sources.forEach((src, srcIdx) => {
     const d = src.data;
+    const shift = String(d['班別'] || '').trim();
+    const srcStartMin = parseTimeToMin(formatTime24(d['起始時']).text);
+    const spansNextDay = (d['結束日期'] && d['起始日期'] && d['結束日期'] > d['起始日期']) || shift === '晚班';
+    let lastSortMin = srcStartMin !== null ? srcStartMin : anchorMin;
+
     for (let i = 1; i <= 15; i++) {
       if ((d[`項次${i}時間`] || '').trim() || (d[`項次${i}紀要`] || '').trim()) {
-        items.push([formatTime24(d[`項次${i}時間`]).text, d[`項次${i}紀要`] || '']);
+        const timeText = formatTime24(d[`項次${i}時間`]).text;
+        const tMin = parseTimeToMin(timeText);
+        let sortMin = lastSortMin;
+        if (tMin !== null) {
+          if (shift === '晚班') {
+            sortMin = (tMin < 720) ? (tMin + 1440) : tMin;
+          } else if (spansNextDay && tMin < anchorMin) {
+            sortMin = tMin + 1440;
+          } else {
+            sortMin = tMin;
+          }
+          lastSortMin = sortMin;
+        }
+        items.push({ time: timeText, note: d[`項次${i}紀要`] || '', sortMin, srcIdx, origIdx: i });
       }
     }
   });
+  items.sort((a, b) => (a.sortMin - b.sortMin) || (a.srcIdx - b.srcIdx) || (a.origIdx - b.origIdx));
   items.slice(0, 15).forEach((it, idx) => {
-    merged[`項次${idx + 1}時間`] = it[0];
-    merged[`項次${idx + 1}紀要`] = it[1];
+    merged[`項次${idx + 1}時間`] = it.time;
+    merged[`項次${idx + 1}紀要`] = it.note;
   });
   if (items.length > 15) {
     overflowWarnings.push(`合計共 ${items.length} 項工作紀要，超過 A4 表格 15 項上限（已截斷後 ${items.length - 15} 項）`);
