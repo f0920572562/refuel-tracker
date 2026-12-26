@@ -239,7 +239,7 @@
       <div class="gate-icon">🌐</div>
       <h2 style="margin:0 0 10px;">請使用 Chrome 或 Safari 開啟</h2>
       <p class="muted" style="margin:0 0 18px;">
-        偵測到您目前使用的是應用程式內建瀏覽器（如 LINE、Facebook、Instagram 等），可能會導致相機拍照或離線暫存異常。<br><br>
+        偵測到您目前使用的是應用程式內建瀏覽器（如 Facebook、Instagram 等），可能會導致相機拍照或離線暫存異常。<br><br>
         請點擊下方按鈕複製網址，再貼到 <strong>Chrome</strong> 或 <strong>Safari</strong> 瀏覽器開啟。
       </p>
       <button class="btn btn-primary btn-block" onclick="copyCurrentUrl()">複製本頁網址</button>
@@ -606,12 +606,13 @@ function isMobileDevice() {
 
 /**
  * ============================================================
- * 瀏覽器限制偵測（僅允許 Chrome 或 Safari）
+ * 瀏覽器限制偵測（允許 Chrome、Safari 與 LINE 內建瀏覽器）
  * ============================================================
  */
 function isAllowedBrowser() {
   var ua = navigator.userAgent || '';
-  var isInApp = /(Line\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|WeChat|Twitter|Threads|Slack|Discord|Telegram|\bwv\b)/i.test(ua);
+  if (/Line\//i.test(ua)) return true;
+  var isInApp = /(FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|WeChat|Twitter|Threads|Slack|Discord|Telegram|\bwv\b)/i.test(ua);
   if (isInApp) return false;
   var isChrome = /(Chrome\/|CriOS\/)/i.test(ua) && !/(Edg\/|EdgA\/|OPR\/|SamsungBrowser\/)/i.test(ua);
   var isSafari = /Safari\//i.test(ua) && !/(Chrome\/|CriOS\/|FxiOS\/|Firefox\/|Edg\/|EdgA\/|OPR\/)/i.test(ua);
