@@ -801,21 +801,64 @@ function buildLotCardHtml(d, showCity) {
   </div>`;
 }
 
+function filterAndSortLots(lots, st, isOther) {
+  const q = (st.search || "").trim().toLowerCase();
+  const f = st.filters;
+  let list = lots.filter(d => {
+    if (isOther && st.city && d.city !== st.city) return false;
+    if (!isOther && st.area !== "全部" && d.areaShort !== st.area) return false;
+    if (f.has("available") && !(d.monthStatus && d.monthStatus.type === "available")) return false;
+    if (f.has("resident") && !(hasVal(d.monthResident) || hasVal(d.qResident) || hasVal(d.villages))) return false;
+    if (f.has("quarter") && !(hasVal(d.qCar) || hasVal(d.qResident) || hasVal(d.qDisabled) || hasVal(d.qMilitary))) return false;
+    if (f.has("moto") && !(hasVal(d.tempMoto) || hasVal(d.monthMoto))) return false;
+    if (f.has("special") && !(hasVal(d.monthDisabled) || hasVal(d.monthNight) || hasVal(d.monthPolice) || hasVal(d.qDisabled) || hasVal(d.qMilitary))) return false;
+    if (q) {
+      const hay = `${d.city} ${d.areaShort} ${d.name} ${d.villages} ${d.monthStatus ? d.monthStatus.label : ""} ${getOrderedNotes(d).join(" ")}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const numOrInf = v => (typeof v === "number" && !isNaN(v)) ? v : Infinity;
+  if (st.sort === "tempAsc") {
+    list = list.slice().sort((a, b) => numOrInf(a.tempWeekdayParsed && a.tempWeekdayParsed.num) - numOrInf(b.tempWeekdayParsed && b.tempWeekdayParsed.num));
+  } else if (st.sort === "monthAsc") {
+    list = list.slice().sort((a, b) => numOrInf(a.monthCar) - numOrInf(b.monthCar));
+  } else if (st.sort === "monthDesc") {
+    list = list.slice().sort((a, b) => {
+      const av = (typeof a.monthCar === "number" && !isNaN(a.monthCar)) ? a.monthCar : -1;
+      const bv = (typeof b.monthCar === "number" && !isNaN(b.monthCar)) ? b.monthCar : -1;
+      return bv - av;
+    });
+  }
+  return list;
+}
+
+function syncSubControlsUI(lots, st) {
+  const hasAvail = lots.some(d => d.monthStatus);
+  const availChip = document.querySelector('#featureChips [data-filter="available"]');
+  if (availChip) availChip.hidden = !hasAvail;
+  document.querySelectorAll("#featureChips .f-chip").forEach(btn => {
+    btn.classList.toggle("active", st.filters.has(btn.dataset.filter));
+  });
+  const sel = document.getElementById("sortSelect");
+  if (sel) sel.value = st.sort || "default";
+}
+
 function renderRatesView(animate) {
   const lots = dataCache.rates.items, st = appState.rates;
-  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("subControls").hidden = false;
-  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites";
+  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("navRow").classList.remove("no-bottom"); document.getElementById("subControls").hidden = false; document.getElementById("globalSearchBtn").hidden = true;
+  const back = document.getElementById("navBackBtn"); back.textContent = "← 返回站點首頁"; back.href = `${APP_BASE_URL}?page=sites`; back.dataset.spaView = "sites"; delete back.dataset.spaCity;
   document.getElementById("currentViewTitle").textContent = "桃園市"; document.getElementById("currentViewSub").textContent = `（${lots.length} 場）`;
   const counts = { "全部": lots.length }; lots.forEach(d => { if (hasVal(d.areaShort)) counts[d.areaShort] = (counts[d.areaShort] || 0) + 1; });
   const areas = ["全部", ...Object.keys(counts).filter(k => k !== "全部").sort((a,b) => counts[b] - counts[a])];
   const chips = document.getElementById("primaryChips");
   chips.innerHTML = areas.map(a => `<button type="button" class="chip ${st.area === a ? "active" : ""}" data-area="${escapeHtml(a)}">${escapeHtml(a)} (${counts[a] || 0})</button>`).join("");
   chips.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { st.area = b.dataset.area; renderRatesView(false); }));
-  const q = st.search.trim().toLowerCase();
-  const list = lots.filter(d => (st.area === "全部" || d.areaShort === st.area) && (!q || `${d.areaShort} ${d.name} ${d.villages}`.toLowerCase().includes(q)));
+  syncSubControlsUI(lots, st);
+  const list = filterAndSortLots(lots, st, false);
   document.getElementById("resultCount").textContent = `共 ${list.length} 場`;
   const container = document.getElementById("mainContainer"); container.className = animate ? "container view-fade" : "container";
-  container.innerHTML = list.map(d => buildLotCardHtml(d, false)).join("");
+  container.innerHTML = list.length ? list.map(d => buildLotCardHtml(d, false)).join("") : `<div class="empty-state">找不到符合條件的停車場</div>`;
   container.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => { const lot = lots.find(x => x.id === Number(c.dataset.id)); if (lot) openModal(lot, false); }));
 }
 
@@ -831,12 +874,14 @@ function renderOtherView(animate) {
     container.querySelectorAll(".city-card").forEach(c => c.addEventListener("click", () => navigateTo("other", c.dataset.city, true)));
     return;
   }
-  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("subControls").hidden = true; document.getElementById("primaryChips").innerHTML = "";
+  const cityLots = lots.filter(d => d.city === st.city);
+  document.getElementById("controlsSection").hidden = false; document.getElementById("navRow").hidden = false; document.getElementById("navRow").classList.remove("no-bottom"); document.getElementById("subControls").hidden = false; document.getElementById("primaryChips").innerHTML = ""; document.getElementById("globalSearchBtn").hidden = true;
   const back = document.getElementById("navBackBtn"); back.textContent = "← 返回縣市總覽"; back.href = `${APP_BASE_URL}?page=other`; back.dataset.spaView = "other"; delete back.dataset.spaCity;
-  document.getElementById("currentViewTitle").textContent = st.city;
-  const list = lots.filter(d => d.city === st.city);
+  document.getElementById("currentViewTitle").textContent = st.city; document.getElementById("currentViewSub").textContent = `（${cityLots.length} 場）`;
+  syncSubControlsUI(cityLots, st);
+  const list = filterAndSortLots(lots, st, true);
   document.getElementById("resultCount").textContent = `共 ${list.length} 場`;
-  container.innerHTML = list.map(d => buildLotCardHtml(d, true)).join("");
+  container.innerHTML = list.length ? list.map(d => buildLotCardHtml(d, true)).join("") : `<div class="empty-state">找不到符合條件的停車場</div>`;
   container.querySelectorAll(".card").forEach(c => c.addEventListener("click", () => { const lot = lots.find(x => x.id === Number(c.dataset.id)); if (lot) openModal(lot, true); }));
 }
 
@@ -1215,16 +1260,109 @@ function salCopyResult(){
 }
 
 function renderCurrentView(a){if(appState.view==="sites")renderSitesView(a);else if(appState.view==="rates")renderRatesView(a);else if(appState.view==="other")renderOtherView(a);else if(appState.view==="salary")renderSalaryView(a);}
-function openModal(d,sc){appState.activeLot=d;appState.activeLotView=sc?"other":"rates";document.getElementById("modalTitle").textContent=d.name;document.getElementById("modalBody").innerHTML=`<div class="section-title">⏱️ 臨停費率</div><table class="detail-table"><tr><td>平日 / 假日</td><td>${fmtTempCardHtml(d.tempWeekday,d.tempWeekend)}</td></tr><tr><td>上限</td><td>${escapeHtml(fmtMax(d.tempWeekdayMax))} / ${escapeHtml(fmtMax(d.tempWeekendMax))}</td></tr></table><div class="section-title">📅 月租方案</div><table class="detail-table"><tr><td>全月月租（汽車）</td><td>${escapeHtml(fmtMoney(d.monthCar))}</td></tr><tr><td>適用里別</td><td>${escapeHtml(d.villages)}</td></tr></table>`;document.getElementById("modalOverlay").classList.add("open");}
+function fmtDeposit(v) {
+  if (!hasVal(v)) return "無";
+  const s = String(v).trim();
+  if (/^(0|免押金|無押金|免)$/i.test(s) || Number(s.replace(/[,$\s]/g, "")) === 0) return "免押金";
+  return fmtMoney(v);
+}
+
+function openModal(d, sc) {
+  appState.activeLot = d;
+  appState.activeLotView = sc ? "other" : "rates";
+  const areaLabel = sc ? (d.city + (hasVal(d.areaShort) && d.areaShort !== d.city ? ` ${d.areaShort}` : "")) : d.areaShort;
+  document.getElementById("modalTitle").innerHTML = `${hasVal(areaLabel) ? `<span class="area-tag" style="margin-right:8px;vertical-align:middle;">${escapeHtml(areaLabel)}</span>` : ""}<span>${escapeHtml(d.name)}</span>`;
+
+  const row = (lbl, valHtml) => `<tr><td>${escapeHtml(lbl)}</td><td>${valHtml}</td></tr>`;
+
+  const tempRows = [
+    row("平日費率", escapeHtml(fmtTempModal(d.tempWeekday))),
+    row("平日當日上限", escapeHtml(fmtMax(d.tempWeekdayMax))),
+    row("假日費率", escapeHtml(fmtTempModal(d.tempWeekend))),
+    row("假日當日上限", escapeHtml(fmtMax(d.tempWeekendMax)))
+  ];
+  if (hasVal(d.tempMoto)) tempRows.push(row("臨停機車費率", escapeHtml(fmtTempModal(d.tempMoto))));
+
+  const monthRows = [row("全月月租（汽車）", escapeHtml(fmtMoney(d.monthCar)))];
+  if (d.monthStatus) {
+    const stColor = d.monthStatus.type === "available" ? "var(--avail)" : "var(--full)";
+    monthRows.push(row("月票申辦狀態", `<span style="color:${stColor};font-weight:700;">${escapeHtml(d.monthStatus.label)}</span>`));
+  }
+  if (hasVal(d.monthMoto)) monthRows.push(row("全月月租（機車）", escapeHtml(fmtMoney(d.monthMoto))));
+  if (hasVal(d.monthResident)) monthRows.push(row("里民月租（汽車）", escapeHtml(fmtMoney(d.monthResident))));
+  if (hasVal(d.monthWeekday)) monthRows.push(row("平日月租（汽車）", escapeHtml(fmtMoney(d.monthWeekday))));
+  if (hasVal(d.monthNight)) monthRows.push(row("夜間月租", escapeHtml(fmtMoney(d.monthNight))));
+  if (hasVal(d.monthDisabled)) monthRows.push(row("身障月租", escapeHtml(fmtMoney(d.monthDisabled))));
+  if (hasVal(d.monthPolice)) monthRows.push(row("警察月租", escapeHtml(fmtMoney(d.monthPolice))));
+  if (hasVal(d.deposit)) monthRows.push(row("月租押金", escapeHtml(fmtDeposit(d.deposit))));
+
+  const qRows = [];
+  if (hasVal(d.qCar)) qRows.push(row("季繳優惠（汽車）", escapeHtml(fmtMoney(d.qCar))));
+  if (hasVal(d.qResident)) qRows.push(row("季繳優惠（里民）", escapeHtml(fmtMoney(d.qResident))));
+  if (hasVal(d.qDisabled)) qRows.push(row("季繳優惠（身障）", escapeHtml(fmtMoney(d.qDisabled))));
+  if (hasVal(d.qMilitary)) qRows.push(row("季繳優惠（軍人）", escapeHtml(fmtMoney(d.qMilitary))));
+
+  const notes = getOrderedNotes(d);
+  let html = `<div class="section-title">⏱️ 臨停費率</div><table class="detail-table">${tempRows.join("")}</table>`;
+  html += `<div class="section-title">📅 月租方案</div><table class="detail-table">${monthRows.join("")}</table>`;
+  if (qRows.length) {
+    html += `<div class="section-title">🏷️ 季繳優惠</div><table class="detail-table">${qRows.join("")}</table>`;
+  }
+  if (hasVal(d.villages)) {
+    html += `<div class="section-title">🏘️ 里別優惠適用範圍</div><div class="village-box">${escapeHtml(d.villages)}</div>`;
+  }
+  if (notes.length) {
+    html += `<div class="section-title">📝 備註說明</div><div class="note-box">${notes.map(n => `<div style="margin:3px 0;font-size:13px;line-height:1.5;">${escapeHtml(n)}</div>`).join("")}</div>`;
+  }
+
+  document.getElementById("modalBody").innerHTML = html;
+  document.getElementById("modalOverlay").classList.add("open");
+}
+
 function closeModal(){document.getElementById("modalOverlay").classList.remove("open");}
-function copyActiveLot(){const d=appState.activeLot;if(!d)return;copyText(`【${d.name}】臨停 ${fmtTempCardHtml(d.tempWeekday,d.tempWeekend)}｜月租 ${fmtMoney(d.monthCar)}`,"已複製費率資訊！",true);}
+
+function copyActiveLot() {
+  const d = appState.activeLot;
+  if (!d) return;
+  const loc = [d.city, d.areaShort].filter(v => hasVal(v)).join(" ");
+  const lines = [
+    `【${d.name}】${loc ? `（${loc}）` : ""}`,
+    `⏱️ 臨停費率`,
+    `・平日：${fmtTempModal(d.tempWeekday)}（上限 ${fmtMax(d.tempWeekdayMax)}）`,
+    `・假日：${fmtTempModal(d.tempWeekend)}（上限 ${fmtMax(d.tempWeekendMax)}）`
+  ];
+  if (hasVal(d.tempMoto)) lines.push(`・機車臨停：${fmtTempModal(d.tempMoto)}`);
+  lines.push(`📅 月租方案`);
+  lines.push(`・全月月租（汽車）：${fmtMoney(d.monthCar)}`);
+  if (d.monthStatus) lines.push(`・月票狀態：${d.monthStatus.label}`);
+  if (hasVal(d.monthMoto)) lines.push(`・全月月租（機車）：${fmtMoney(d.monthMoto)}`);
+  if (hasVal(d.monthResident)) lines.push(`・里民月租（汽車）：${fmtMoney(d.monthResident)}`);
+  if (hasVal(d.monthWeekday)) lines.push(`・平日月租（汽車）：${fmtMoney(d.monthWeekday)}`);
+  if (hasVal(d.monthNight)) lines.push(`・夜間月租：${fmtMoney(d.monthNight)}`);
+  if (hasVal(d.monthDisabled)) lines.push(`・身障月租：${fmtMoney(d.monthDisabled)}`);
+  if (hasVal(d.monthPolice)) lines.push(`・警察月租：${fmtMoney(d.monthPolice)}`);
+  if (hasVal(d.deposit)) lines.push(`・月租押金：${fmtDeposit(d.deposit)}`);
+  const qLines = [];
+  if (hasVal(d.qCar)) qLines.push(`・汽車：${fmtMoney(d.qCar)}`);
+  if (hasVal(d.qResident)) qLines.push(`・里民：${fmtMoney(d.qResident)}`);
+  if (hasVal(d.qDisabled)) qLines.push(`・身障：${fmtMoney(d.qDisabled)}`);
+  if (hasVal(d.qMilitary)) qLines.push(`・軍人：${fmtMoney(d.qMilitary)}`);
+  if (qLines.length) { lines.push(`🏷️ 季繳優惠`); lines.push(...qLines); }
+  if (hasVal(d.villages)) lines.push(`🏘️ 適用里別：${d.villages}`);
+  const notes = getOrderedNotes(d);
+  if (notes.length) { lines.push(`📝 備註說明`); notes.forEach(n => lines.push(`・${n}`)); }
+  copyText(lines.join("\n"), "已複製完整費率資訊！", true);
+}
 
 document.addEventListener("click",e=>{const link=e.target.closest("a[data-spa-view]");if(!link||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();navigateTo(link.dataset.spaView,link.dataset.spaCity||null,true);});
 document.getElementById("searchInput").addEventListener("input",e=>{appState[appState.view].search=e.target.value;document.getElementById("clearSearch").hidden=!e.target.value;renderCurrentView(false);});
 document.getElementById("clearSearch").addEventListener("click",()=>{document.getElementById("searchInput").value="";appState[appState.view].search="";renderCurrentView(false);});
 document.getElementById("refreshBtn").addEventListener("click",()=>{dataCache[appState.view].loaded=false;navigateTo(appState.view,appState.other.city,false);});
 document.getElementById("closeModal").addEventListener("click",closeModal);
+document.getElementById("modalOverlay").addEventListener("click",e=>{if(e.target.id==="modalOverlay")closeModal();});
 document.getElementById("copyBtn").addEventListener("click",copyActiveLot);
+document.getElementById("featureChips").addEventListener("click",e=>{const btn=e.target.closest(".f-chip");if(!btn)return;const v=appState.view;if(v!=="rates"&&v!=="other")return;const f=appState[v].filters,k=btn.dataset.filter;if(f.has(k))f.delete(k);else f.add(k);renderCurrentView(false);});
+document.getElementById("sortSelect").addEventListener("change",e=>{const v=appState.view;if(v!=="rates"&&v!=="other")return;appState[v].sort=e.target.value;renderCurrentView(false);});
 window.addEventListener("popstate",e=>{if(e.state&&e.state.view)navigateTo(e.state.view,e.state.city||null,false);});
 window.addEventListener("beforeunload",()=>{if(activeDutyAdminToken)try{google.script.run.apiLogoutAdmin({adminToken:activeDutyAdminToken});}catch(e){}if(activeCheckinAdminToken)try{google.script.run.ciAdminLogout({adminToken:activeCheckinAdminToken});}catch(e){}});
 
