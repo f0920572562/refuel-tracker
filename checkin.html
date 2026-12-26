@@ -11,7 +11,6 @@
       --primary: #1a56db;
       --primary-dark: #1341a8;
       --primary-soft: #e8f0fe;
-      --success: #0f766e;
       --success-bg: #dcfce7;
       --warn: #b45309;
       --warn-bg: #fef3c7;
@@ -54,11 +53,9 @@
     }
     .queue-pill.show { display: inline-flex; align-items: center; gap: 4px; }
 
-    /* Container */
     .wrap { max-width: 680px; margin: 0 auto; padding: 14px; }
     body.admin-wide .wrap { max-width: 1220px; }
 
-    /* Banners */
     .banner {
       border-radius: 12px; padding: 11px 14px; font-size: 13px; font-weight: 600;
       margin-bottom: 12px; display: none; line-height: 1.45;
@@ -66,9 +63,7 @@
     .banner.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .banner.offline { background: var(--warn-bg); color: var(--warn); border: 1px solid #fcd34d; }
     .banner.sync { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid #bfdbfe; }
-    .banner.ok { background: var(--success-bg); color: #166534; border: 1px solid #86efac; }
 
-    /* Cards & Forms */
     .card {
       background: var(--card); border-radius: var(--radius);
       padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow);
@@ -86,7 +81,12 @@
     }
     .input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,86,219,0.12); }
 
-    /* Buttons */
+    .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .check-item {
+      display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+      border: 1px solid var(--border); border-radius: 8px; background: #f9fafb; font-size: 13px;
+    }
+
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       border: 0; border-radius: 10px; padding: 11px 16px;
@@ -103,15 +103,13 @@
     .btn-ghost { background: #f3f4f6; color: #1f2937; }
     .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
 
-    /* Tabs */
-    .tabs { display: flex; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 12px; margin-bottom: 14px; }
+    .tabs { display: flex; gap: 6px; background: #e5e7eb; padding: 4px; border-radius: 12px; margin-bottom: 14px; overflow-x: auto; }
     .tab-btn {
-      flex: 1; border: 0; background: transparent; padding: 9px 6px; border-radius: 9px;
-      font-size: 13px; font-weight: 700; color: #374151; cursor: pointer;
+      flex: 1 0 auto; border: 0; background: transparent; padding: 9px 8px; border-radius: 9px;
+      font-size: 13px; font-weight: 700; color: #374151; cursor: pointer; white-space: nowrap;
     }
     .tab-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 
-    /* List Items */
     .list-item {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 13px 14px; border-radius: 12px; border: 1px solid var(--border);
@@ -121,7 +119,7 @@
     .list-item.clickable:active { background: #f8fafc; }
     .list-main { min-width: 0; flex: 1; }
     .list-title { font-size: 15px; font-weight: 700; margin-bottom: 2px; word-break: break-word; }
-    .list-sub { font-size: 12px; color: var(--muted); }
+    .list-sub { font-size: 12px; color: var(--muted); word-break: break-word; }
     .badge {
       display: inline-block; padding: 3px 8px; border-radius: 999px;
       font-size: 11px; font-weight: 700; white-space: nowrap;
@@ -130,30 +128,23 @@
     .badge-pending { background: var(--warn-bg); color: var(--warn); }
     .badge-none { background: #f3f4f6; color: #4b5563; }
     .badge-off { background: var(--danger-bg); color: var(--danger); }
+    .badge-sup { background: #ede9fe; color: #5b21b6; }
+    .badge-adm { background: #dbeafe; color: #1e40af; }
 
     .row-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .hidden { display: none !important; }
 
-    /* Preview photo */
     .preview-box {
       width: 100%; border-radius: 12px; overflow: hidden;
       background: #0f172a; margin-bottom: 12px; border: 1px solid var(--border);
     }
     .preview-box img { width: 100%; display: block; max-height: 60vh; object-fit: contain; }
 
-    /* Admin Records Grid & Card (手機 2 欄 / 平板 3 欄 / 電腦 4 欄) */
-    .rec-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    @media (min-width: 700px) {
-      .rec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    }
-    @media (min-width: 1024px) {
-      .rec-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-    }
+    /* 管理後台紀錄網格：手機 2 欄 / 平板 3 欄 / 電腦 4 欄 */
+    .rec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    @media (min-width: 700px) { .rec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+    @media (min-width: 1024px) { .rec-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
     .rec-grid > .muted { grid-column: 1 / -1; margin: 4px 0; }
     .rec-card {
       background: #fff; border: 1px solid var(--border); border-radius: 12px;
@@ -177,7 +168,6 @@
       margin-bottom: 12px; text-align: center;
     }
 
-    /* Browser Gate Overlay */
     .gate-overlay {
       position: fixed; inset: 0; z-index: 100; background: #0f172a; color: #fff;
       display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -189,7 +179,6 @@
     }
     .gate-icon { font-size: 46px; margin-bottom: 8px; }
 
-    /* Modal */
     .modal-bg {
       position: fixed; inset: 0; z-index: 90; background: rgba(15,23,42,0.82);
       display: none; align-items: center; justify-content: center; padding: 16px;
@@ -201,7 +190,6 @@
     }
     .modal-box img { width: 100%; border-radius: 10px; display: block; }
 
-    /* Loading Overlay */
     .loading-bg {
       position: fixed; inset: 0; z-index: 110; background: rgba(15,23,42,0.45);
       display: none; align-items: center; justify-content: center;
@@ -212,7 +200,6 @@
       font-weight: 700; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
     }
 
-    /* Toast */
     .toast {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
       background: #111827; color: #fff; padding: 10px 16px; border-radius: 999px;
@@ -221,11 +208,7 @@
     }
     .toast.show { display: block; }
 
-    /* Header row inside view */
-    .view-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      margin-bottom: 12px;
-    }
+    .view-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
     .user-chip {
       font-size: 12px; font-weight: 700; background: var(--primary-soft); color: var(--primary-dark);
       padding: 5px 10px; border-radius: 999px;
@@ -234,13 +217,12 @@
 </head>
 <body>
 
-  <!-- Chrome / Safari 限制提示頁 -->
   <div id="browserGate" class="gate-overlay hidden">
     <div class="gate-card">
       <div class="gate-icon">🌐</div>
-      <h2 style="margin:0 0 10px;">請使用 Chrome 或 Safari 開啟</h2>
+      <h2 style="margin:0 0 10px;">請使用 Chrome、Safari 或 LINE 開啟</h2>
       <p class="muted" style="margin:0 0 18px;">
-        偵測到您目前使用的是應用程式內建瀏覽器（如 Facebook、Instagram 等），可能會導致相機拍照或離線暫存異常。<br><br>
+        偵測到您目前使用的是不支援的內建瀏覽器（如 Facebook、Instagram 等），可能會導致相機拍照或離線暫存異常。<br><br>
         請點擊下方按鈕複製網址，再貼到 <strong>Chrome</strong> 或 <strong>Safari</strong> 瀏覽器開啟。
       </p>
       <button class="btn btn-primary btn-block" onclick="copyCurrentUrl()">複製本頁網址</button>
@@ -248,11 +230,10 @@
     </div>
   </div>
 
-  <!-- 頂部列 -->
   <header class="topbar">
     <div class="topbar-left">
       <button id="btnPortalBack" class="btn-back-portal hidden" onclick="goPortalHome()">← 返回站點首頁</button>
-      <div class="topbar-title" id="topTitle">巡邏打卡系統</div>
+      <div class="topbar-title">巡邏打卡系統</div>
     </div>
     <button id="queuePill" class="queue-pill" onclick="manualSyncQueue()">
       <span>待補傳</span><span id="queueCount">0</span>
@@ -260,7 +241,6 @@
   </header>
 
   <main class="wrap">
-    <!-- 離線與同步狀態提示 -->
     <div id="offlineBanner" class="banner offline">
       <span>目前無網路訊號，已拍照片將暫存於手機，恢復連線後自動補傳。</span>
       <button class="btn btn-sm btn-warn" onclick="manualSyncQueue()">重試</button>
@@ -269,12 +249,12 @@
       <span id="syncBannerText">正在自動補傳離線打卡紀錄…</span>
     </div>
 
-    <!-- ===== 畫面 1：登入 ===== -->
+    <!-- 畫面 1：登入 -->
     <section id="viewLogin" class="hidden">
       <div class="card">
         <div class="tabs">
           <button class="tab-btn active" id="tabEmpLogin" onclick="switchLoginTab('emp')">員工打卡登入</button>
-          <button class="tab-btn" id="tabAdmLogin" onclick="switchLoginTab('admin')">管理員登入</button>
+          <button class="tab-btn" id="tabAdmLogin" onclick="switchLoginTab('admin')">管理 / 主管登入</button>
         </div>
 
         <form id="formEmpLogin" onsubmit="handleEmpLogin(event)">
@@ -289,12 +269,16 @@
           <button type="submit" class="btn btn-primary btn-block">登入打卡系統</button>
         </form>
 
-        <div id="desktopEmpBlockNote" class="desktop-only-note hidden">員工打卡功能僅限手機版使用，電腦版僅開放管理員登入。</div>
+        <div id="desktopEmpBlockNote" class="desktop-only-note hidden">員工打卡功能僅限手機版使用，電腦版僅開放管理員／主管登入。</div>
 
         <form id="formAdmLogin" class="hidden" onsubmit="handleAdminLogin(event)">
           <div class="field">
-            <label for="inAdmPw">管理員密碼</label>
-            <input id="inAdmPw" class="input" type="password" placeholder="請輸入管理員密碼" required />
+            <label for="inAdmUser">帳號（超級主管可留空）</label>
+            <input id="inAdmUser" class="input" type="text" placeholder="管理員帳號" autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="inAdmPw">密碼</label>
+            <input id="inAdmPw" class="input" type="password" placeholder="請輸入密碼" required autocomplete="current-password" />
           </div>
           <button type="submit" class="btn btn-primary btn-block">進入後端管理</button>
         </form>
@@ -307,7 +291,7 @@
       </div>
     </section>
 
-    <!-- ===== 畫面 2：員工選擇場別 ===== -->
+    <!-- 畫面 2：員工選擇場別 -->
     <section id="viewSites" class="hidden">
       <div class="view-head">
         <span class="user-chip" id="empBadge"></span>
@@ -325,7 +309,7 @@
       </p>
     </section>
 
-    <!-- ===== 畫面 3：員工選擇打卡地點 ===== -->
+    <!-- 畫面 3：員工選擇打卡地點 -->
     <section id="viewLocations" class="hidden">
       <div class="view-head">
         <button class="btn btn-sm btn-ghost" onclick="goSitesView()">← 返回場別</button>
@@ -336,11 +320,10 @@
         <p class="muted" style="margin:0 0 12px;">同員工同日同地點僅保留一筆，重拍重新上傳會自動覆蓋並刪除舊照片。</p>
         <div id="locationsList"></div>
       </div>
-      <!-- 隱藏的原生相機 input -->
       <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="onPhotoCaptured(event)" />
     </section>
 
-    <!-- ===== 畫面 4：拍照預覽確認上傳 ===== -->
+    <!-- 畫面 4：拍照預覽 -->
     <section id="viewPreview" class="hidden">
       <div class="view-head">
         <button class="btn btn-sm btn-ghost" onclick="cancelPreview()">← 取消</button>
@@ -348,9 +331,7 @@
       </div>
       <div class="card">
         <h2>確認打卡照片</h2>
-        <div class="preview-box">
-          <img id="previewImg" alt="打卡照片預覽" />
-        </div>
+        <div class="preview-box"><img id="previewImg" alt="打卡照片預覽" /></div>
         <p class="muted" id="previewMeta" style="margin:0 0 12px;"></p>
         <div class="grid-2">
           <button class="btn btn-ghost" onclick="retakePhoto()">重新拍照</button>
@@ -359,10 +340,10 @@
       </div>
     </section>
 
-    <!-- ===== 畫面 5：手機版管理後台 ===== -->
+    <!-- 畫面 5：後端管理（依角色顯示功能） -->
     <section id="viewAdmin" class="hidden">
       <div class="view-head">
-        <span class="user-chip">管理員模式</span>
+        <span class="user-chip" id="admRoleBadge">管理模式</span>
         <button class="btn btn-sm btn-danger" onclick="handleAdminLogout(true)">鎖定 / 登出</button>
       </div>
 
@@ -370,32 +351,21 @@
         <button class="tab-btn active" id="admTabRecords" onclick="switchAdminTab('records')">紀錄/照片</button>
         <button class="tab-btn" id="admTabSites" onclick="switchAdminTab('sites')">場別/地點</button>
         <button class="tab-btn" id="admTabEmps" onclick="switchAdminTab('emps')">員工帳號</button>
+        <button class="tab-btn hidden" id="admTabAdmins" onclick="switchAdminTab('admins')">管理員帳號</button>
         <button class="tab-btn" id="admTabSet" onclick="switchAdminTab('settings')">設定</button>
       </div>
 
-      <!-- 管理分頁 1：紀錄與照片瀏覽 + 批次刪除 -->
+      <!-- 紀錄與照片 -->
       <div id="admPaneRecords">
         <div class="card">
           <h3>篩選查詢</h3>
           <div class="grid-2">
-            <div class="field">
-              <label>場別</label>
-              <select id="fltSite" class="input"></select>
-            </div>
-            <div class="field">
-              <label>員工</label>
-              <select id="fltEmp" class="input"></select>
-            </div>
+            <div class="field"><label>場別</label><select id="fltSite" class="input"></select></div>
+            <div class="field"><label>員工</label><select id="fltEmp" class="input"></select></div>
           </div>
           <div class="grid-2">
-            <div class="field">
-              <label>開始日期</label>
-              <input id="fltFrom" type="date" class="input" />
-            </div>
-            <div class="field">
-              <label>結束日期</label>
-              <input id="fltTo" type="date" class="input" />
-            </div>
+            <div class="field"><label>開始日期</label><input id="fltFrom" type="date" class="input" /></div>
+            <div class="field"><label>結束日期</label><input id="fltTo" type="date" class="input" /></div>
           </div>
           <div class="grid-2">
             <button class="btn btn-primary" onclick="loadAdminRecords()">查詢紀錄</button>
@@ -408,12 +378,12 @@
         </div>
       </div>
 
-      <!-- 管理分頁 2：場別與打卡地點 CRUD -->
+      <!-- 場別與打卡地點 -->
       <div id="admPaneSites" class="hidden">
         <div class="card">
           <div class="view-head" style="margin-bottom:8px;">
             <h3 style="margin:0;">場別管理</h3>
-            <button class="btn btn-sm btn-primary" onclick="openSiteEditor()">+ 新增場別</button>
+            <button class="btn btn-sm btn-primary hidden" id="btnAddSite" onclick="openSiteEditor()">+ 新增場別</button>
           </div>
           <div id="adminSitesList"></div>
         </div>
@@ -422,14 +392,12 @@
             <h3 style="margin:0;">打卡地點管理</h3>
             <button class="btn btn-sm btn-primary" onclick="openLocEditor()">+ 新增地點</button>
           </div>
-          <div class="field">
-            <select id="admLocSiteFilter" class="input" onchange="renderAdminLocations()"></select>
-          </div>
+          <div class="field"><select id="admLocSiteFilter" class="input" onchange="renderAdminLocations()"></select></div>
           <div id="adminLocsList"></div>
         </div>
       </div>
 
-      <!-- 管理分頁 3：員工帳號 CRUD（明碼） -->
+      <!-- 員工帳號 -->
       <div id="admPaneEmps" class="hidden">
         <div class="card">
           <div class="view-head" style="margin-bottom:8px;">
@@ -440,18 +408,30 @@
         </div>
       </div>
 
-      <!-- 管理分頁 4：系統設定與清理孤兒照片 -->
+      <!-- 管理員帳號（僅主管可見） -->
+      <div id="admPaneAdmins" class="hidden">
+        <div class="card">
+          <div class="view-head" style="margin-bottom:8px;">
+            <h3 style="margin:0;">管理員 / 主管帳號指派</h3>
+            <button class="btn btn-sm btn-primary" onclick="openAdminEditor()">+ 新增管理員</button>
+          </div>
+          <p class="muted" style="margin:0 0 10px;">指派為「場別管理員」後，該帳號僅能管理與檢視所勾選場別的地點、員工、紀錄與照片。</p>
+          <div id="adminAccountsList"></div>
+        </div>
+      </div>
+
+      <!-- 設定 -->
       <div id="admPaneSettings" class="hidden">
         <div class="card">
-          <h3>修改管理員密碼</h3>
+          <h3>修改目前登入密碼</h3>
           <div class="field">
             <label>新密碼（至少 4 碼）</label>
             <input id="inNewAdmPw" type="password" class="input" placeholder="請輸入新密碼" />
           </div>
           <button class="btn btn-primary btn-block" onclick="changeAdminPassword()">儲存新密碼</button>
         </div>
-        <div class="card">
-          <h3>清理孤兒照片</h3>
+        <div class="card hidden" id="cleanupCard">
+          <h3>清理孤兒照片（主管限定）</h3>
           <p class="muted" style="margin:0 0 10px;">若您曾在 Google 試算表內手動刪除打卡紀錄列，執行此功能可自動把雲端硬碟中已無對應紀錄的照片移至垃圾桶。</p>
           <button class="btn btn-warn btn-block" onclick="runCleanupOrphans()">立即掃描並清理</button>
         </div>
@@ -459,7 +439,6 @@
     </section>
   </main>
 
-  <!-- 照片放大 Modal -->
   <div id="photoModal" class="modal-bg" onclick="closePhotoModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="view-head">
@@ -470,7 +449,6 @@
     </div>
   </div>
 
-  <!-- 編輯表單 Modal -->
   <div id="editModal" class="modal-bg" onclick="closeEditModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <div class="view-head">
@@ -481,25 +459,12 @@
     </div>
   </div>
 
-  <!-- Loading -->
-  <div id="loadingBg" class="loading-bg">
-    <div class="loading-pill" id="loadingText">處理中…</div>
-  </div>
-
-  <!-- Toast -->
+  <div id="loadingBg" class="loading-bg"><div class="loading-pill" id="loadingText">處理中…</div></div>
   <div id="toast" class="toast"></div>
 
 <script>
-/**
- * ============================================================
- * API 轉接層（支援三種模式，方便未來搬遷至 Firebase Hosting）
- *  - 'auto':  若被嵌入 app.html (iframe) 走 postMessage 代理；
- *             若直接開啟 GAS 網址走 google.script.run；
- *  - 'fetch': 未來部署至 Firebase Hosting 時改為 'fetch' 並填入 GAS_EXEC_URL
- * ============================================================
- */
 var API_CONFIG = {
-  mode: 'auto', // 'auto' | 'fetch'
+  mode: 'auto', // GAS 站內嵌入用 'auto'；GitHub Pages 獨立部署用 'fetch'
   gasExecUrl: 'https://script.google.com/macros/s/AKfycbwCrIRsdg3sKlvzNQNAVURXBNHSRJVoCnKqbd8q7DTg-LMjH3SkLp7zjTlZ09a9jm5R/exec'
 };
 
@@ -513,7 +478,6 @@ var _rpcPending = {};
 window.addEventListener('message', function(e) {
   var d = e.data;
   if (!d) return;
-  // 接收來自外層 app.html 的 RPC 回傳
   if (d.__ciRpcRes && _rpcPending[d.id]) {
     var p = _rpcPending[d.id];
     delete _rpcPending[d.id];
@@ -521,15 +485,12 @@ window.addEventListener('message', function(e) {
     else p.reject(new Error(d.error || '伺服器呼叫失敗'));
     return;
   }
-  // 接收來自外層 app.html 的控制指令（例如離開頁面時鎖定管理員）
-  if (d.__ciCmd === 'lockAdmin') {
-    handleAdminLogout(false);
-  }
+  if (d.__ciCmd === 'lockAdmin') handleAdminLogout(false);
 });
 
 function callApi(method, payload) {
   payload = payload || {};
-  if (API_CONFIG.mode === 'fetch') {
+  if (API_CONFIG.mode === 'fetch' || (!IS_EMBEDDED && !(typeof google !== 'undefined' && google.script && google.script.run))) {
     return fetch(API_CONFIG.gasExecUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -539,8 +500,6 @@ function callApi(method, payload) {
       return json.data;
     });
   }
-
-  // 若直接開在 GAS 環境且非 iframe 嵌入，直接使用 google.script.run
   if (!IS_EMBEDDED && typeof google !== 'undefined' && google.script && google.script.run) {
     return new Promise(function(resolve, reject) {
       google.script.run
@@ -549,15 +508,10 @@ function callApi(method, payload) {
         [method](payload);
     });
   }
-
-  // 被 app.html iframe 嵌入時：透過 postMessage RPC 代理
   return new Promise(function(resolve, reject) {
     var id = 'ci_' + (++_rpcSeq) + '_' + Date.now();
     var timer = setTimeout(function() {
-      if (_rpcPending[id]) {
-        delete _rpcPending[id];
-        reject(new Error('連線逾時，請確認網路狀態。'));
-      }
+      if (_rpcPending[id]) { delete _rpcPending[id]; reject(new Error('連線逾時，請確認網路狀態。')); }
     }, 35000);
     _rpcPending[id] = {
       resolve: function(v) { clearTimeout(timer); resolve(v); },
@@ -568,32 +522,25 @@ function callApi(method, payload) {
 }
 
 function goPortalHome() {
-  if (IS_EMBEDDED) {
-    window.parent.postMessage({ __ciCmd: 'goHome' }, '*');
-  } else {
-    window.location.href = API_CONFIG.gasExecUrl + '?page=sites';
-  }
+  if (IS_EMBEDDED) window.parent.postMessage({ __ciCmd: 'goHome' }, '*');
+  else window.location.href = API_CONFIG.gasExecUrl + '?page=sites';
 }
 
-/**
- * ============================================================
- * 全域狀態
- * ============================================================
- */
 var STATE = {
-  emp: null,          // { empId, empCode, name }
-  empCreds: null,     // { empCode, password } (僅存於記憶體/sessionStorage 供同分頁打卡與補傳使用)
+  emp: null,
+  empCreds: null,
   today: '',
   sites: [],
   locations: [],
-  todayStatus: {},    // { "siteId::locId": { checkedAt, photoUrl, ... } }
+  todayStatus: {},
   currentSite: null,
   currentLoc: null,
   capturedDataUrl: '',
   capturedAt: '',
   capturedBytes: 0,
   adminToken: '',
-  adminMeta: { sites: [], locations: [], employees: [], today: '' },
+  adminProfile: null,
+  adminMeta: { sites: [], locations: [], employees: [], admins: [], today: '' },
   queueItems: [],
   syncing: false,
   recordLoadSeq: 0
@@ -605,14 +552,13 @@ function isMobileDevice() {
          (navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua));
 }
 
-/**
- * ============================================================
- * 瀏覽器限制偵測（允許 Chrome、Safari 與 LINE 內建瀏覽器）
- * ============================================================
- */
+function isSupervisor() {
+  return !!(STATE.adminProfile && STATE.adminProfile.role === 'supervisor');
+}
+
 function isAllowedBrowser() {
   var ua = navigator.userAgent || '';
-  if (/Line\//i.test(ua)) return true;
+  if (/Line\//i.test(ua) && isMobileDevice()) return true;
   var isInApp = /(FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|WeChat|Twitter|Threads|Slack|Discord|Telegram|\bwv\b)/i.test(ua);
   if (isInApp) return false;
   var isChrome = /(Chrome\/|CriOS\/)/i.test(ua) && !/(Edg\/|EdgA\/|OPR\/|SamsungBrowser\/)/i.test(ua);
@@ -627,42 +573,29 @@ function copyCurrentUrl() {
     navigator.clipboard.writeText(url).then(function() {
       document.getElementById('copyTip').textContent = '已複製網址！請開啟 Chrome 或 Safari 貼上前往。';
     }).catch(function() { fallbackCopy(url); });
-  } else {
-    fallbackCopy(url);
-  }
+  } else fallbackCopy(url);
 }
 function fallbackCopy(text) {
   var ta = document.createElement('textarea');
-  ta.value = text;
-  document.body.appendChild(ta);
-  ta.select();
+  ta.value = text; document.body.appendChild(ta); ta.select();
   try { document.execCommand('copy'); document.getElementById('copyTip').textContent = '已複製網址！請開啟 Chrome 或 Safari 貼上前往。'; }
   catch (e) { document.getElementById('copyTip').textContent = '請手動複製網址列：' + text; }
   document.body.removeChild(ta);
 }
 
-/**
- * ============================================================
- * IndexedDB 離線暫存佇列
- * ============================================================
- */
-var DB_NAME = 'ci_offline_db';
-var DB_STORE = 'queue';
-
+/* IndexedDB 離線佇列 */
+var DB_NAME = 'ci_offline_db', DB_STORE = 'queue';
 function openQueueDB() {
   return new Promise(function(resolve, reject) {
     var req = indexedDB.open(DB_NAME, 1);
     req.onupgradeneeded = function(e) {
       var db = e.target.result;
-      if (!db.objectStoreNames.contains(DB_STORE)) {
-        db.createObjectStore(DB_STORE, { keyPath: 'localKey' });
-      }
+      if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: 'localKey' });
     };
     req.onsuccess = function(e) { resolve(e.target.result); };
     req.onerror = function() { reject(new Error('無法開啟離線儲存空間')); };
   });
 }
-
 function dbPutQueueItem(item) {
   return openQueueDB().then(function(db) {
     return new Promise(function(resolve, reject) {
@@ -673,10 +606,9 @@ function dbPutQueueItem(item) {
     });
   });
 }
-
 function dbGetAllQueueItems() {
   return openQueueDB().then(function(db) {
-    return new Promise(function(resolve, reject) {
+    return new Promise(function(resolve) {
       var tx = db.transaction(DB_STORE, 'readonly');
       var req = tx.objectStore(DB_STORE).getAll();
       req.onsuccess = function() { resolve(req.result || []); };
@@ -684,7 +616,6 @@ function dbGetAllQueueItems() {
     });
   });
 }
-
 function dbDeleteQueueItem(localKey) {
   return openQueueDB().then(function(db) {
     return new Promise(function(resolve) {
@@ -695,7 +626,6 @@ function dbDeleteQueueItem(localKey) {
     });
   });
 }
-
 function refreshQueueBadge() {
   return dbGetAllQueueItems().then(function(items) {
     STATE.queueItems = items;
@@ -707,17 +637,13 @@ function refreshQueueBadge() {
       document.getElementById('loginQueueCount').textContent = String(count);
       lqCard.classList.toggle('hidden', count === 0);
     }
-    if (!document.getElementById('viewLocations').classList.contains('hidden')) {
-      renderLocationsList();
-    }
+    if (!document.getElementById('viewLocations').classList.contains('hidden')) renderLocationsList();
     return items;
   });
 }
-
 function updateOnlineBanner() {
   document.getElementById('offlineBanner').classList.toggle('show', !navigator.onLine);
 }
-
 function syncQueue(manual) {
   if (STATE.syncing) return;
   if (!navigator.onLine) {
@@ -725,47 +651,31 @@ function syncQueue(manual) {
     return;
   }
   refreshQueueBadge().then(function(items) {
-    if (!items.length) {
-      if (manual) showToast('沒有待補傳的打卡紀錄');
-      return;
-    }
+    if (!items.length) { if (manual) showToast('沒有待補傳的打卡紀錄'); return; }
     STATE.syncing = true;
     var banner = document.getElementById('syncBanner');
     var bannerText = document.getElementById('syncBannerText');
     banner.classList.add('show');
-
-    var okCount = 0;
-    var failCount = 0;
-    var seq = Promise.resolve();
-
+    var okCount = 0, failCount = 0, seq = Promise.resolve();
     items.forEach(function(item, idx) {
       seq = seq.then(function() {
         bannerText.textContent = '正在補傳離線打卡紀錄 (' + (idx + 1) + '/' + items.length + ')…';
         return callApi('ciSubmitCheckin', {
-          empCode: item.empCode,
-          password: item.password,
-          siteId: item.siteId,
-          locId: item.locId,
-          imageDataUrl: item.imageDataUrl,
-          capturedAt: item.capturedAt,
+          empCode: item.empCode, password: item.password,
+          siteId: item.siteId, locId: item.locId,
+          imageDataUrl: item.imageDataUrl, capturedAt: item.capturedAt,
           source: 'offline_sync'
         }).then(function(res) {
           okCount++;
           if (STATE.emp && STATE.empCreds && STATE.empCreds.empCode === item.empCode) {
             STATE.todayStatus[item.siteId + '::' + item.locId] = {
-              recordId: res.recordId,
-              checkedAt: res.checkedAt,
-              photoUrl: res.photoUrl,
-              source: res.source
+              recordId: res.recordId, checkedAt: res.checkedAt, photoUrl: res.photoUrl, source: res.source
             };
           }
           return dbDeleteQueueItem(item.localKey);
-        }).catch(function() {
-          failCount++;
-        });
+        }).catch(function() { failCount++; });
       });
     });
-
     seq.then(function() {
       STATE.syncing = false;
       banner.classList.remove('show');
@@ -775,16 +685,9 @@ function syncQueue(manual) {
     });
   });
 }
+function manualSyncQueue() { syncQueue(true); }
 
-function manualSyncQueue() {
-  syncQueue(true);
-}
-
-/**
- * ============================================================
- * UI 工具
- * ============================================================
- */
+/* UI 工具 */
 function showView(id) {
   ['viewLogin', 'viewSites', 'viewLocations', 'viewPreview', 'viewAdmin'].forEach(function(vid) {
     document.getElementById(vid).classList.toggle('hidden', vid !== id);
@@ -792,38 +695,28 @@ function showView(id) {
   document.body.classList.toggle('admin-wide', id === 'viewAdmin');
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
-
 function setLoading(show, text) {
   document.getElementById('loadingText').textContent = text || '處理中…';
   document.getElementById('loadingBg').classList.toggle('show', !!show);
 }
-
 var _toastTimer = null;
 function showToast(msg) {
   var el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('show');
+  el.textContent = msg; el.classList.add('show');
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(function() { el.classList.remove('show'); }, 3200);
 }
-
 function formatNowTaiwan() {
-  var d = new Date();
-  var p = function(n) { return ('0' + n).slice(-2); };
+  var d = new Date(), p = function(n) { return ('0' + n).slice(-2); };
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
          p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
 }
-
 function esc(s) {
   return String(s === undefined || s === null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/**
- * ============================================================
- * 登入與員工打卡流程
- * ============================================================
- */
+/* 員工登入與打卡 */
 function switchLoginTab(mode) {
   if (!isMobileDevice() && mode === 'emp') mode = 'admin';
   document.getElementById('tabEmpLogin').classList.toggle('active', mode === 'emp');
@@ -831,17 +724,12 @@ function switchLoginTab(mode) {
   document.getElementById('formEmpLogin').classList.toggle('hidden', mode !== 'emp');
   document.getElementById('formAdmLogin').classList.toggle('hidden', mode !== 'admin');
 }
-
 function handleEmpLogin(e) {
   e.preventDefault();
-  if (!isMobileDevice()) {
-    alert('員工打卡功能僅限手機版使用。');
-    return;
-  }
+  if (!isMobileDevice()) { alert('員工打卡功能僅限手機版使用。'); return; }
   var empCode = document.getElementById('inEmpCode').value.trim();
   var password = document.getElementById('inEmpPw').value.trim();
   if (!empCode || !password) return;
-
   setLoading(true, '登入中…');
   callApi('ciEmployeeLogin', { empCode: empCode, password: password })
     .then(function(res) {
@@ -851,65 +739,46 @@ function handleEmpLogin(e) {
       STATE.sites = res.sites || [];
       STATE.locations = res.locations || [];
       STATE.todayStatus = res.todayStatus || {};
-      sessionStorage.setItem('ci_emp_session', JSON.stringify({
-        emp: STATE.emp, empCreds: STATE.empCreds
-      }));
+      sessionStorage.setItem('ci_emp_session', JSON.stringify({ emp: STATE.emp, empCreds: STATE.empCreds }));
       document.getElementById('empBadge').textContent = STATE.emp.empCode + ' ' + STATE.emp.name;
       renderSitesList();
       showView('viewSites');
       syncQueue(false);
     })
-    .catch(function(err) {
-      alert(err.message || '登入失敗');
-    })
+    .catch(function(err) { alert(err.message || '登入失敗'); })
     .finally(function() { setLoading(false); });
 }
-
 function handleEmpLogout() {
-  STATE.emp = null;
-  STATE.empCreds = null;
-  STATE.todayStatus = {};
+  STATE.emp = null; STATE.empCreds = null; STATE.todayStatus = {};
   sessionStorage.removeItem('ci_emp_session');
   document.getElementById('inEmpPw').value = '';
   showView('viewLogin');
   refreshQueueBadge();
 }
-
 function refreshEmpData() {
   if (!STATE.empCreds) return;
   setLoading(true, '更新場別與打卡狀態…');
   callApi('ciEmployeeLogin', STATE.empCreds)
     .then(function(res) {
-      STATE.today = res.today;
-      STATE.sites = res.sites || [];
-      STATE.locations = res.locations || [];
-      STATE.todayStatus = res.todayStatus || {};
-      renderSitesList();
-      showToast('已更新最新資料');
+      STATE.today = res.today; STATE.sites = res.sites || [];
+      STATE.locations = res.locations || []; STATE.todayStatus = res.todayStatus || {};
+      renderSitesList(); showToast('已更新最新資料');
     })
     .catch(function(err) { alert(err.message || '更新失敗'); })
     .finally(function() { setLoading(false); });
 }
-
 function renderSitesList() {
   var box = document.getElementById('sitesList');
-  if (!STATE.sites.length) {
-    box.innerHTML = '<p class="muted">目前尚未設定任何場別，請聯繫管理員新增。</p>';
-    return;
-  }
+  if (!STATE.sites.length) { box.innerHTML = '<p class="muted">目前尚未指派任何場別，請聯繫管理員或主管。</p>'; return; }
   box.innerHTML = STATE.sites.map(function(s) {
     var locs = STATE.locations.filter(function(l) { return l.siteId === s.siteId; });
     var doneCount = locs.filter(function(l) { return !!STATE.todayStatus[s.siteId + '::' + l.locId]; }).length;
     return '<div class="list-item clickable" onclick="openSite(\'' + esc(s.siteId) + '\')">' +
-      '<div class="list-main">' +
-        '<div class="list-title">' + esc(s.siteName) + '</div>' +
-        '<div class="list-sub">今日進度：' + doneCount + ' / ' + locs.length + ' 個地點</div>' +
-      '</div>' +
-      '<span style="color:#9ca3af;font-size:20px;font-weight:700;">›</span>' +
-    '</div>';
+      '<div class="list-main"><div class="list-title">' + esc(s.siteName) + '</div>' +
+      '<div class="list-sub">今日進度：' + doneCount + ' / ' + locs.length + ' 個地點</div></div>' +
+      '<span style="color:#9ca3af;font-size:20px;font-weight:700;">›</span></div>';
   }).join('');
 }
-
 function openSite(siteId) {
   STATE.currentSite = STATE.sites.filter(function(s) { return s.siteId === siteId; })[0];
   if (!STATE.currentSite) return;
@@ -917,116 +786,62 @@ function openSite(siteId) {
   renderLocationsList();
   showView('viewLocations');
 }
-
-function goSitesView() {
-  renderSitesList();
-  showView('viewSites');
-}
-
+function goSitesView() { renderSitesList(); showView('viewSites'); }
 function renderLocationsList() {
   var box = document.getElementById('locationsList');
   if (!STATE.currentSite) return;
   var locs = STATE.locations.filter(function(l) { return l.siteId === STATE.currentSite.siteId; });
-  if (!locs.length) {
-    box.innerHTML = '<p class="muted">此場別目前尚未設定打卡地點。</p>';
-    return;
-  }
+  if (!locs.length) { box.innerHTML = '<p class="muted">此場別目前尚未設定打卡地點。</p>'; return; }
   var todayStr = STATE.today || formatNowTaiwan().substring(0, 10);
   box.innerHTML = locs.map(function(l) {
-    var key = STATE.currentSite.siteId + '::' + l.locId;
-    var done = STATE.todayStatus[key];
+    var done = STATE.todayStatus[STATE.currentSite.siteId + '::' + l.locId];
     var pending = STATE.queueItems.find(function(q) {
-      return q.siteId === STATE.currentSite.siteId &&
-             q.locId === l.locId &&
+      return q.siteId === STATE.currentSite.siteId && q.locId === l.locId &&
              q.empCode === (STATE.empCreds ? STATE.empCreds.empCode : '') &&
              String(q.capturedAt || '').substring(0, 10) === todayStr;
     });
-    var badgeHtml = '';
-    var subText = '尚未打卡';
-    var btnLabel = '拍照打卡';
-    if (pending) {
-      badgeHtml = '<span class="badge badge-pending">待補傳</span>';
-      subText = '離線暫存時間：' + pending.capturedAt;
-      btnLabel = '重拍';
-    } else if (done) {
-      badgeHtml = '<span class="badge badge-ok">今日已完成</span>';
-      subText = '打卡時間：' + done.checkedAt;
-      btnLabel = '重拍更新';
-    } else {
-      badgeHtml = '<span class="badge badge-none">未打卡</span>';
-    }
-    return '<div class="list-item">' +
-      '<div class="list-main">' +
-        '<div class="list-title">' + esc(l.locName) + ' ' + badgeHtml + '</div>' +
-        '<div class="list-sub">' + esc(subText) + '</div>' +
-      '</div>' +
-      '<button class="btn btn-sm ' + (done || pending ? 'btn-outline' : 'btn-primary') + '" onclick="startCamera(\'' + esc(l.locId) + '\')">' + btnLabel + '</button>' +
-    '</div>';
+    var badgeHtml = '', subText = '尚未打卡', btnLabel = '拍照打卡';
+    if (pending) { badgeHtml = '<span class="badge badge-pending">待補傳</span>'; subText = '離線暫存時間：' + pending.capturedAt; btnLabel = '重拍'; }
+    else if (done) { badgeHtml = '<span class="badge badge-ok">今日已完成</span>'; subText = '打卡時間：' + done.checkedAt; btnLabel = '重拍更新'; }
+    else badgeHtml = '<span class="badge badge-none">未打卡</span>';
+    return '<div class="list-item"><div class="list-main">' +
+      '<div class="list-title">' + esc(l.locName) + ' ' + badgeHtml + '</div>' +
+      '<div class="list-sub">' + esc(subText) + '</div></div>' +
+      '<button class="btn btn-sm ' + (done || pending ? 'btn-outline' : 'btn-primary') + '" onclick="startCamera(\'' + esc(l.locId) + '\')">' + btnLabel + '</button></div>';
   }).join('');
 }
 
-/**
- * ============================================================
- * 原生相機 + 壓縮 + 日期時間浮水印
- * ============================================================
- */
+/* 原生相機＋浮水印 */
 function startCamera(locId) {
   STATE.currentLoc = STATE.locations.filter(function(l) { return l.locId === locId; })[0];
   if (!STATE.currentLoc) return;
-  var inp = document.getElementById('cameraInput');
-  inp.value = '';
-  inp.click();
+  var inp = document.getElementById('cameraInput'); inp.value = ''; inp.click();
 }
-
-function retakePhoto() {
-  var inp = document.getElementById('cameraInput');
-  inp.value = '';
-  inp.click();
-}
-
-function cancelPreview() {
-  STATE.capturedDataUrl = '';
-  showView('viewLocations');
-}
-
+function retakePhoto() { var inp = document.getElementById('cameraInput'); inp.value = ''; inp.click(); }
+function cancelPreview() { STATE.capturedDataUrl = ''; showView('viewLocations'); }
 function onPhotoCaptured(e) {
   var file = e.target.files && e.target.files[0];
   if (!file) return;
   setLoading(true, '壓縮照片並壓印日期時間浮水印…');
   var capturedAt = formatNowTaiwan();
-
   var reader = new FileReader();
   reader.onload = function(ev) {
     var img = new Image();
     img.onload = function() {
-      var maxW = 1280;
-      var scale = img.width > maxW ? (maxW / img.width) : 1;
-      var w = Math.round(img.width * scale);
-      var h = Math.round(img.height * scale);
-
-      var canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-
-      // 浮水印：僅壓印 日期＋時間
+      var maxW = 1280, scale = img.width > maxW ? (maxW / img.width) : 1;
+      var w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+      var canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+      var ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
       var fontSize = Math.max(20, Math.round(w * 0.036));
       ctx.font = 'bold ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-      var padX = Math.round(fontSize * 0.7);
-      var padY = Math.round(fontSize * 0.42);
+      var padX = Math.round(fontSize * 0.7), padY = Math.round(fontSize * 0.42);
       var textW = ctx.measureText(capturedAt).width;
-      var boxW = textW + padX * 2;
-      var boxH = fontSize + padY * 2;
-      var margin = Math.round(w * 0.025);
-      var bx = w - boxW - margin;
-      var by = h - boxH - margin;
-
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+      var boxW = textW + padX * 2, boxH = fontSize + padY * 2;
+      var margin = Math.round(w * 0.025), bx = w - boxW - margin, by = h - boxH - margin;
+      ctx.fillStyle = 'rgba(0,0,0,0.58)';
       ctx.beginPath();
       var r = Math.round(boxH * 0.25);
-      ctx.moveTo(bx + r, by);
-      ctx.lineTo(bx + boxW - r, by);
+      ctx.moveTo(bx + r, by); ctx.lineTo(bx + boxW - r, by);
       ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
       ctx.lineTo(bx + boxW, by + boxH - r);
       ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
@@ -1034,144 +849,109 @@ function onPhotoCaptured(e) {
       ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
       ctx.lineTo(bx, by + r);
       ctx.quadraticCurveTo(bx, by, bx + r, by);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.textBaseline = 'middle';
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle';
       ctx.fillText(capturedAt, bx + padX, by + boxH / 2 + 1);
-
       var dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-      STATE.capturedDataUrl = dataUrl;
-      STATE.capturedAt = capturedAt;
+      STATE.capturedDataUrl = dataUrl; STATE.capturedAt = capturedAt;
       STATE.capturedBytes = Math.round((dataUrl.length * 3) / 4);
-
       document.getElementById('previewLocBadge').textContent =
-        (STATE.currentSite ? STATE.currentSite.siteName + ' / ' : '') +
-        (STATE.currentLoc ? STATE.currentLoc.locName : '');
+        (STATE.currentSite ? STATE.currentSite.siteName + ' / ' : '') + (STATE.currentLoc ? STATE.currentLoc.locName : '');
       document.getElementById('previewImg').src = dataUrl;
       document.getElementById('previewMeta').textContent =
         '浮水印時間：' + capturedAt + '　|　壓縮後大小：約 ' + Math.round(STATE.capturedBytes / 1024) + ' KB';
-      setLoading(false);
-      showView('viewPreview');
+      setLoading(false); showView('viewPreview');
     };
-    img.onerror = function() {
-      setLoading(false);
-      alert('讀取照片失敗，請重新拍攝。');
-    };
+    img.onerror = function() { setLoading(false); alert('讀取照片失敗，請重新拍攝。'); };
     img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 }
-
 function saveToOfflineQueue() {
   var todayStr = STATE.capturedAt.substring(0, 10);
   var localKey = STATE.empCreds.empCode + '::' + STATE.currentSite.siteId + '::' + STATE.currentLoc.locId + '::' + todayStr;
-  var item = {
-    localKey: localKey,
-    empCode: STATE.empCreds.empCode,
-    password: STATE.empCreds.password,
-    siteId: STATE.currentSite.siteId,
-    siteName: STATE.currentSite.siteName,
-    locId: STATE.currentLoc.locId,
-    locName: STATE.currentLoc.locName,
-    capturedAt: STATE.capturedAt,
-    imageDataUrl: STATE.capturedDataUrl
-  };
-  return dbPutQueueItem(item).then(function() {
-    return refreshQueueBadge();
-  }).then(function() {
+  return dbPutQueueItem({
+    localKey: localKey, empCode: STATE.empCreds.empCode, password: STATE.empCreds.password,
+    siteId: STATE.currentSite.siteId, siteName: STATE.currentSite.siteName,
+    locId: STATE.currentLoc.locId, locName: STATE.currentLoc.locName,
+    capturedAt: STATE.capturedAt, imageDataUrl: STATE.capturedDataUrl
+  }).then(refreshQueueBadge).then(function() {
     alert('目前無網路訊號或上傳失敗，已暫存於手機，恢復連線後將自動補傳。');
-    renderLocationsList();
-    showView('viewLocations');
+    renderLocationsList(); showView('viewLocations');
   });
 }
-
 function confirmUploadPhoto() {
   if (!STATE.capturedDataUrl || !STATE.empCreds || !STATE.currentSite || !STATE.currentLoc) return;
-
-  if (!navigator.onLine) {
-    saveToOfflineQueue();
-    return;
-  }
-
+  if (!navigator.onLine) { saveToOfflineQueue(); return; }
   setLoading(true, '上傳打卡照片中…');
   callApi('ciSubmitCheckin', {
-    empCode: STATE.empCreds.empCode,
-    password: STATE.empCreds.password,
-    siteId: STATE.currentSite.siteId,
-    locId: STATE.currentLoc.locId,
-    imageDataUrl: STATE.capturedDataUrl,
-    capturedAt: STATE.capturedAt,
-    source: 'live'
+    empCode: STATE.empCreds.empCode, password: STATE.empCreds.password,
+    siteId: STATE.currentSite.siteId, locId: STATE.currentLoc.locId,
+    imageDataUrl: STATE.capturedDataUrl, capturedAt: STATE.capturedAt, source: 'live'
   }).then(function(res) {
-    var key = STATE.currentSite.siteId + '::' + STATE.currentLoc.locId;
-    STATE.todayStatus[key] = {
-      recordId: res.recordId,
-      checkedAt: res.checkedAt,
-      photoUrl: res.photoUrl,
-      source: res.source
+    STATE.todayStatus[STATE.currentSite.siteId + '::' + STATE.currentLoc.locId] = {
+      recordId: res.recordId, checkedAt: res.checkedAt, photoUrl: res.photoUrl, source: res.source
     };
-    // 清除同地點待補傳（若有）
     var localKey = STATE.empCreds.empCode + '::' + STATE.currentSite.siteId + '::' + STATE.currentLoc.locId + '::' + res.checkDate;
-    return dbDeleteQueueItem(localKey).then(function() {
-      return refreshQueueBadge();
-    }).then(function() {
+    return dbDeleteQueueItem(localKey).then(refreshQueueBadge).then(function() {
       showToast(res.overwritten ? '已重新打卡並自動刪除舊照片！' : '打卡成功！');
-      STATE.capturedDataUrl = '';
-      renderLocationsList();
-      showView('viewLocations');
+      STATE.capturedDataUrl = ''; renderLocationsList(); showView('viewLocations');
     });
   }).catch(function(err) {
-    // 網路瞬斷或連線失敗自動轉入離線佇列
-    if (!navigator.onLine || /網路|逾時|Failed to fetch|NetworkError/i.test(err.message || '')) {
-      saveToOfflineQueue();
-    } else {
-      alert(err.message || '上傳失敗，請稍後再試');
-    }
+    if (!navigator.onLine || /網路|逾時|Failed to fetch|NetworkError/i.test(err.message || '')) saveToOfflineQueue();
+    else alert(err.message || '上傳失敗，請稍後再試');
   }).finally(function() { setLoading(false); });
 }
 
-/**
- * ============================================================
- * 手機版管理後台
- * ============================================================
- */
+/* 管理員 / 主管後台 */
 function handleAdminLogin(e) {
   e.preventDefault();
+  var username = document.getElementById('inAdmUser').value.trim();
   var pw = document.getElementById('inAdmPw').value.trim();
   if (!pw) return;
-  setLoading(true, '驗證管理員密碼…');
-  callApi('ciAdminVerifyPassword', { password: pw })
+  setLoading(true, '驗證權限中…');
+  callApi('ciAdminVerifyPassword', { username: username, password: pw })
     .then(function(res) {
       STATE.adminToken = res.adminToken;
+      STATE.adminProfile = res.profile || null;
       document.getElementById('inAdmPw').value = '';
       return loadAdminMeta();
     })
     .then(function() {
+      applyRoleUI();
       switchAdminTab('records');
       showView('viewAdmin');
       loadAdminRecords();
     })
-    .catch(function(err) { alert(err.message || '密碼錯誤'); })
+    .catch(function(err) { alert(err.message || '帳號或密碼錯誤'); })
     .finally(function() { setLoading(false); });
+}
+
+function applyRoleUI() {
+  var sup = isSupervisor();
+  var p = STATE.adminProfile || {};
+  document.getElementById('admRoleBadge').textContent =
+    (p.name || '管理員') + '｜' + (sup ? '主管（全場權限）' : '場別管理員');
+  document.getElementById('admTabAdmins').classList.toggle('hidden', !sup);
+  document.getElementById('btnAddSite').classList.toggle('hidden', !sup);
+  document.getElementById('cleanupCard').classList.toggle('hidden', !sup);
 }
 
 function handleAdminLogout(goLogin) {
   STATE.recordLoadSeq++;
   var oldTok = STATE.adminToken;
-  STATE.adminToken = '';
-  if (oldTok) {
-    callApi('ciAdminLogout', { adminToken: oldTok }).catch(function() {});
-  }
+  STATE.adminToken = ''; STATE.adminProfile = null;
+  if (oldTok) callApi('ciAdminLogout', { adminToken: oldTok }).catch(function() {});
   if (goLogin) showView('viewLogin');
 }
 
 function switchAdminTab(tab) {
+  if (!isSupervisor() && tab === 'admins') tab = 'records';
   var map = {
     records: ['admTabRecords', 'admPaneRecords'],
     sites:   ['admTabSites', 'admPaneSites'],
     emps:    ['admTabEmps', 'admPaneEmps'],
+    admins:  ['admTabAdmins', 'admPaneAdmins'],
     settings:['admTabSet', 'admPaneSettings']
   };
   Object.keys(map).forEach(function(k) {
@@ -1183,35 +963,34 @@ function switchAdminTab(tab) {
 function loadAdminMeta() {
   return callApi('ciAdminGetMeta', { adminToken: STATE.adminToken }).then(function(res) {
     STATE.adminMeta = res;
+    if (res.profile) STATE.adminProfile = res.profile;
+    applyRoleUI();
     populateAdminSelects();
     renderAdminSites();
     renderAdminLocations();
     renderAdminEmployees();
+    if (isSupervisor()) renderAdminAccounts();
   });
 }
 
 function populateAdminSelects() {
+  var sup = isSupervisor();
   var fltSite = document.getElementById('fltSite');
   var locFlt = document.getElementById('admLocSiteFilter');
-  var siteOpts = '<option value="">全部場別</option>' +
+  var siteOpts = (sup ? '<option value="">全部場別</option>' : '<option value="">我負責的全部場別</option>') +
     STATE.adminMeta.sites.map(function(s) {
       return '<option value="' + esc(s.siteId) + '">' + esc(s.siteName) + (s.active ? '' : ' (停用)') + '</option>';
     }).join('');
   fltSite.innerHTML = siteOpts;
   locFlt.innerHTML = siteOpts;
 
-  var fltEmp = document.getElementById('fltEmp');
-  fltEmp.innerHTML = '<option value="">全部員工</option>' +
+  document.getElementById('fltEmp').innerHTML = '<option value="">全部員工</option>' +
     STATE.adminMeta.employees.map(function(e) {
       return '<option value="' + esc(e.empId) + '">' + esc(e.empCode + ' ' + e.name) + '</option>';
     }).join('');
 
-  if (!document.getElementById('fltFrom').value) {
-    document.getElementById('fltFrom').value = STATE.adminMeta.today || formatNowTaiwan().substring(0, 10);
-  }
-  if (!document.getElementById('fltTo').value) {
-    document.getElementById('fltTo').value = STATE.adminMeta.today || formatNowTaiwan().substring(0, 10);
-  }
+  if (!document.getElementById('fltFrom').value) document.getElementById('fltFrom').value = STATE.adminMeta.today || formatNowTaiwan().substring(0, 10);
+  if (!document.getElementById('fltTo').value) document.getElementById('fltTo').value = STATE.adminMeta.today || formatNowTaiwan().substring(0, 10);
 }
 
 function loadAdminRecords() {
@@ -1229,10 +1008,7 @@ function loadAdminRecords() {
       if (mySeq !== STATE.recordLoadSeq) return;
       document.getElementById('recTotal').textContent = String(res.total || 0);
       var box = document.getElementById('adminRecordsList');
-      if (!res.records || !res.records.length) {
-        box.innerHTML = '<p class="muted">查無符合條件的打卡紀錄。</p>';
-        return;
-      }
+      if (!res.records || !res.records.length) { box.innerHTML = '<p class="muted">查無符合條件的打卡紀錄。</p>'; return; }
       box.innerHTML = res.records.map(function(r) {
         var titleText = r.siteName + ' / ' + r.locName + ' - ' + r.checkedAt;
         return '<div class="rec-card" id="rec_' + esc(r.recordId) + '">' +
@@ -1247,11 +1023,8 @@ function loadAdminRecords() {
           '<div class="rec-foot">' +
             (r.source === 'offline_sync' ? '<span class="badge badge-pending">離線補傳</span>' : '<span></span>') +
             '<button class="btn btn-sm btn-danger" style="padding:5px 8px;font-size:11px;" onclick="deleteSingleRecord(\'' + esc(r.recordId) + '\')">刪除</button>' +
-          '</div>' +
-        '</div>';
+          '</div></div>';
       }).join('');
-
-      // 自動背景載入縮圖（限制同時 3 筆並發，避免手機與 GAS 擁塞）
       autoLoadRecordThumbnails(mySeq);
     })
     .catch(function(err) { alert(err.message || '查詢失敗'); })
@@ -1259,27 +1032,14 @@ function loadAdminRecords() {
 }
 
 function autoLoadRecordThumbnails(mySeq) {
-  var wraps = Array.prototype.slice.call(
-    document.querySelectorAll('#adminRecordsList .rec-thumb-wrap[data-file-id]')
-  );
+  var wraps = Array.prototype.slice.call(document.querySelectorAll('#adminRecordsList .rec-thumb-wrap[data-file-id]'));
   if (!wraps.length) return;
-  var idx = 0;
-  var concurrency = 3;
-
+  var idx = 0, concurrency = 3;
   function next() {
-    if (mySeq !== STATE.recordLoadSeq || !STATE.adminToken) return;
-    if (idx >= wraps.length) return;
-    var wrap = wraps[idx++];
-    var fileId = wrap.getAttribute('data-file-id');
-    if (!fileId) {
-      wrap.innerHTML = '<span class="rec-thumb-msg">無照片</span>';
-      next();
-      return;
-    }
-    if (wrap.querySelector('img')) {
-      next();
-      return;
-    }
+    if (mySeq !== STATE.recordLoadSeq || !STATE.adminToken || idx >= wraps.length) return;
+    var wrap = wraps[idx++], fileId = wrap.getAttribute('data-file-id');
+    if (!fileId) { wrap.innerHTML = '<span class="rec-thumb-msg">無照片</span>'; next(); return; }
+    if (wrap.querySelector('img')) { next(); return; }
     callApi('ciAdminGetPhotoDataUrl', { adminToken: STATE.adminToken, fileId: fileId })
       .then(function(res) {
         if (mySeq !== STATE.recordLoadSeq) return;
@@ -1290,14 +1050,9 @@ function autoLoadRecordThumbnails(mySeq) {
         if (mySeq !== STATE.recordLoadSeq) return;
         wrap.innerHTML = '<span class="rec-thumb-msg">載入失敗<br>點此重試</span>';
       })
-      .finally(function() {
-        next();
-      });
+      .finally(next);
   }
-
-  for (var c = 0; c < Math.min(concurrency, wraps.length); c++) {
-    next();
-  }
+  for (var c = 0; c < Math.min(concurrency, wraps.length); c++) next();
 }
 
 function loadAndShowPhoto(fileId, title, wrapEl) {
@@ -1312,10 +1067,7 @@ function loadAndShowPhoto(fileId, title, wrapEl) {
   setLoading(true, '讀取照片中…');
   callApi('ciAdminGetPhotoDataUrl', { adminToken: STATE.adminToken, fileId: fileId })
     .then(function(res) {
-      if (wrapEl) {
-        wrapEl.classList.add('no-pad');
-        wrapEl.innerHTML = '<img src="' + res.dataUrl + '" alt="縮圖" />';
-      }
+      if (wrapEl) { wrapEl.classList.add('no-pad'); wrapEl.innerHTML = '<img src="' + res.dataUrl + '" alt="縮圖" />'; }
       document.getElementById('modalTitle').textContent = title;
       document.getElementById('modalImg').src = res.dataUrl;
       document.getElementById('photoModal').classList.add('show');
@@ -1323,30 +1075,23 @@ function loadAndShowPhoto(fileId, title, wrapEl) {
     .catch(function(err) { alert(err.message || '讀取照片失敗'); })
     .finally(function() { setLoading(false); });
 }
-
-function closePhotoModal() {
-  document.getElementById('photoModal').classList.remove('show');
-}
+function closePhotoModal() { document.getElementById('photoModal').classList.remove('show'); }
 
 function deleteSingleRecord(recordId) {
   if (!confirm('確定刪除此筆打卡紀錄，並同時將雲端硬碟的照片移至垃圾桶嗎？')) return;
   setLoading(true, '刪除紀錄與照片…');
   callApi('ciAdminDeleteRecord', { adminToken: STATE.adminToken, recordId: recordId })
-    .then(function() {
-      showToast('已刪除紀錄並移除照片');
-      loadAdminRecords();
-    })
+    .then(function() { showToast('已刪除紀錄並移除照片'); loadAdminRecords(); })
     .catch(function(err) { alert(err.message || '刪除失敗'); })
     .finally(function() { setLoading(false); });
 }
-
 function batchDeleteByDate() {
-  var from = document.getElementById('fltFrom').value;
-  var to = document.getElementById('fltTo').value;
+  var from = document.getElementById('fltFrom').value, to = document.getElementById('fltTo').value;
+  var siteId = document.getElementById('fltSite').value;
   if (!from || !to) { alert('請先選擇開始與結束日期。'); return; }
-  if (!confirm('⚠️ 確定要刪除「' + from + ' ～ ' + to + '」期間的所有打卡紀錄並將照片移至垃圾桶嗎？此操作無法還原。')) return;
+  if (!confirm('⚠️ 確定刪除「' + from + ' ～ ' + to + '」範圍內您有權限管理的打卡紀錄與照片嗎？此操作無法還原。')) return;
   setLoading(true, '批次刪除紀錄與照片中…');
-  callApi('ciAdminBatchDeleteByDate', { adminToken: STATE.adminToken, dateFrom: from, dateTo: to })
+  callApi('ciAdminBatchDeleteByDate', { adminToken: STATE.adminToken, dateFrom: from, dateTo: to, siteId: siteId })
     .then(function(res) {
       alert('批次刪除完成：已刪除 ' + res.deletedRows + ' 筆紀錄，並將 ' + res.trashedPhotos + ' 張照片移至垃圾桶。');
       loadAdminRecords();
@@ -1358,21 +1103,19 @@ function batchDeleteByDate() {
 /* 場別 CRUD */
 function renderAdminSites() {
   var box = document.getElementById('adminSitesList');
-  if (!STATE.adminMeta.sites.length) { box.innerHTML = '<p class="muted">尚無場別</p>'; return; }
+  var sup = isSupervisor();
+  if (!STATE.adminMeta.sites.length) { box.innerHTML = '<p class="muted">尚無負責的場別</p>'; return; }
   box.innerHTML = STATE.adminMeta.sites.map(function(s) {
-    return '<div class="list-item">' +
-      '<div class="list-main">' +
-        '<div class="list-title">' + esc(s.siteName) + (s.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
-        '<div class="list-sub">排序：' + s.sort + '</div>' +
-      '</div>' +
-      '<div class="row-actions">' +
+    return '<div class="list-item"><div class="list-main">' +
+      '<div class="list-title">' + esc(s.siteName) + (s.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
+      '<div class="list-sub">排序：' + s.sort + '</div></div>' +
+      (sup ? '<div class="row-actions">' +
         '<button class="btn btn-sm btn-ghost" onclick="openSiteEditor(\'' + esc(s.siteId) + '\')">編輯</button>' +
-        '<button class="btn btn-sm btn-danger" onclick="deleteSite(\'' + esc(s.siteId) + '\')">刪除</button>' +
-      '</div>' +
+        '<button class="btn btn-sm btn-danger" onclick="deleteSite(\'' + esc(s.siteId) + '\')">刪除</button></div>'
+        : '<span class="badge badge-adm">已指派</span>') +
     '</div>';
   }).join('');
 }
-
 function openSiteEditor(siteId) {
   var s = siteId ? STATE.adminMeta.sites.filter(function(x) { return x.siteId === siteId; })[0] : null;
   document.getElementById('editModalTitle').textContent = s ? '編輯場別' : '新增場別';
@@ -1383,57 +1126,44 @@ function openSiteEditor(siteId) {
     '<button class="btn btn-primary btn-block" onclick="saveSite(\'' + esc(siteId || '') + '\')">儲存</button>';
   document.getElementById('editModal').classList.add('show');
 }
-
 function saveSite(siteId) {
   setLoading(true, '儲存場別…');
   callApi('ciAdminSaveSite', {
-    adminToken: STATE.adminToken,
-    siteId: siteId,
+    adminToken: STATE.adminToken, siteId: siteId,
     siteName: document.getElementById('edSiteName').value.trim(),
     sort: Number(document.getElementById('edSiteSort').value) || 0,
     active: document.getElementById('edSiteActive').checked
-  }).then(function() {
-    closeEditModal();
-    showToast('已儲存場別');
-    return loadAdminMeta();
-  }).catch(function(err) { alert(err.message || '儲存失敗'); })
-    .finally(function() { setLoading(false); });
+  }).then(function() { closeEditModal(); showToast('已儲存場別'); return loadAdminMeta(); })
+    .catch(function(err) { alert(err.message || '儲存失敗'); }).finally(function() { setLoading(false); });
 }
-
 function deleteSite(siteId) {
   if (!confirm('確定刪除此場別？')) return;
   setLoading(true, '刪除中…');
   callApi('ciAdminDeleteSite', { adminToken: STATE.adminToken, siteId: siteId })
     .then(function() { showToast('已刪除場別'); return loadAdminMeta(); })
-    .catch(function(err) { alert(err.message || '刪除失敗'); })
-    .finally(function() { setLoading(false); });
+    .catch(function(err) { alert(err.message || '刪除失敗'); }).finally(function() { setLoading(false); });
 }
 
-/* 打卡地點 CRUD */
+/* 地點 CRUD */
 function renderAdminLocations() {
   var filter = document.getElementById('admLocSiteFilter').value;
   var list = STATE.adminMeta.locations.filter(function(l) { return !filter || l.siteId === filter; });
   var box = document.getElementById('adminLocsList');
   if (!list.length) { box.innerHTML = '<p class="muted">尚無打卡地點</p>'; return; }
-  var siteMap = {};
-  STATE.adminMeta.sites.forEach(function(s) { siteMap[s.siteId] = s.siteName; });
+  var siteMap = {}; STATE.adminMeta.sites.forEach(function(s) { siteMap[s.siteId] = s.siteName; });
   box.innerHTML = list.map(function(l) {
-    return '<div class="list-item">' +
-      '<div class="list-main">' +
-        '<div class="list-title">' + esc(l.locName) + (l.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
-        '<div class="list-sub">場別：' + esc(siteMap[l.siteId] || '(未指定)') + ' ｜ 排序：' + l.sort + '</div>' +
-      '</div>' +
+    return '<div class="list-item"><div class="list-main">' +
+      '<div class="list-title">' + esc(l.locName) + (l.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
+      '<div class="list-sub">場別：' + esc(siteMap[l.siteId] || '(未指定)') + ' ｜ 排序：' + l.sort + '</div></div>' +
       '<div class="row-actions">' +
         '<button class="btn btn-sm btn-ghost" onclick="openLocEditor(\'' + esc(l.locId) + '\')">編輯</button>' +
         '<button class="btn btn-sm btn-danger" onclick="deleteLoc(\'' + esc(l.locId) + '\')">刪除</button>' +
-      '</div>' +
-    '</div>';
+      '</div></div>';
   }).join('');
 }
-
 function openLocEditor(locId) {
   var l = locId ? STATE.adminMeta.locations.filter(function(x) { return x.locId === locId; })[0] : null;
-  if (!STATE.adminMeta.sites.length) { alert('請先新增至少一個場別。'); return; }
+  if (!STATE.adminMeta.sites.length) { alert('目前沒有可管理的場別。'); return; }
   var opts = STATE.adminMeta.sites.map(function(s) {
     var sel = l ? (l.siteId === s.siteId) : (document.getElementById('admLocSiteFilter').value === s.siteId);
     return '<option value="' + esc(s.siteId) + '"' + (sel ? ' selected' : '') + '>' + esc(s.siteName) + '</option>';
@@ -1447,51 +1177,50 @@ function openLocEditor(locId) {
     '<button class="btn btn-primary btn-block" onclick="saveLoc(\'' + esc(locId || '') + '\')">儲存</button>';
   document.getElementById('editModal').classList.add('show');
 }
-
 function saveLoc(locId) {
   setLoading(true, '儲存打卡地點…');
   callApi('ciAdminSaveLocation', {
-    adminToken: STATE.adminToken,
-    locId: locId,
+    adminToken: STATE.adminToken, locId: locId,
     siteId: document.getElementById('edLocSite').value,
     locName: document.getElementById('edLocName').value.trim(),
     sort: Number(document.getElementById('edLocSort').value) || 0,
     active: document.getElementById('edLocActive').checked
-  }).then(function() {
-    closeEditModal();
-    showToast('已儲存打卡地點');
-    return loadAdminMeta();
-  }).catch(function(err) { alert(err.message || '儲存失敗'); })
-    .finally(function() { setLoading(false); });
+  }).then(function() { closeEditModal(); showToast('已儲存打卡地點'); return loadAdminMeta(); })
+    .catch(function(err) { alert(err.message || '儲存失敗'); }).finally(function() { setLoading(false); });
 }
-
 function deleteLoc(locId) {
   if (!confirm('確定刪除此打卡地點？')) return;
   setLoading(true, '刪除中…');
   callApi('ciAdminDeleteLocation', { adminToken: STATE.adminToken, locId: locId })
     .then(function() { showToast('已刪除打卡地點'); return loadAdminMeta(); })
-    .catch(function(err) { alert(err.message || '刪除失敗'); })
-    .finally(function() { setLoading(false); });
+    .catch(function(err) { alert(err.message || '刪除失敗'); }).finally(function() { setLoading(false); });
 }
 
-/* 員工帳號 CRUD */
+/* 員工 CRUD（依所屬場別隔離） */
+function buildSiteCheckboxes(cls, selectedIds) {
+  var sel = selectedIds || [];
+  return '<div class="check-grid">' + STATE.adminMeta.sites.map(function(s) {
+    var checked = sel.indexOf(s.siteId) !== -1 ? ' checked' : '';
+    return '<label class="check-item"><input type="checkbox" class="' + cls + '" value="' + esc(s.siteId) + '"' + checked + ' /><span>' + esc(s.siteName) + '</span></label>';
+  }).join('') + '</div>';
+}
 function renderAdminEmployees() {
   var box = document.getElementById('adminEmpsList');
-  if (!STATE.adminMeta.employees.length) { box.innerHTML = '<p class="muted">尚無員工帳號</p>'; return; }
+  if (!STATE.adminMeta.employees.length) { box.innerHTML = '<p class="muted">尚無可管理的員工帳號</p>'; return; }
+  var siteMap = {}; STATE.adminMeta.sites.forEach(function(s) { siteMap[s.siteId] = s.siteName; });
   box.innerHTML = STATE.adminMeta.employees.map(function(e) {
-    return '<div class="list-item">' +
-      '<div class="list-main">' +
-        '<div class="list-title">' + esc(e.empCode + ' ' + e.name) + (e.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
-        '<div class="list-sub">密碼：' + esc(e.password) + '</div>' +
-      '</div>' +
+    var sNames = (e.siteIds || []).length
+      ? e.siteIds.map(function(id) { return siteMap[id] || id; }).join('、')
+      : '未指定（暫顯示全部）';
+    return '<div class="list-item"><div class="list-main">' +
+      '<div class="list-title">' + esc(e.empCode + ' ' + e.name) + (e.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
+      '<div class="list-sub">密碼：' + esc(e.password) + ' ｜ 所屬場別：' + esc(sNames) + '</div></div>' +
       '<div class="row-actions">' +
-        '<button class="btn btn-sm btn-ghost" onclick="openEmpEditor(\'' + esc(e.empId) + '\')">編輯</button>' +
-        '<button class="btn btn-sm btn-danger" onclick="deleteEmp(\'' + esc(e.empId) + '\')">刪除</button>' +
-      '</div>' +
-    '</div>';
+        (e.canEdit ? '<button class="btn btn-sm btn-ghost" onclick="openEmpEditor(\'' + esc(e.empId) + '\')">編輯</button>' : '<span class="badge badge-none">跨場</span>') +
+        (e.canDelete ? '<button class="btn btn-sm btn-danger" onclick="deleteEmp(\'' + esc(e.empId) + '\')">刪除</button>' : '') +
+      '</div></div>';
   }).join('');
 }
-
 function openEmpEditor(empId) {
   var e = empId ? STATE.adminMeta.employees.filter(function(x) { return x.empId === empId; })[0] : null;
   document.getElementById('editModalTitle').textContent = e ? '編輯員工帳號' : '新增員工帳號';
@@ -1499,35 +1228,97 @@ function openEmpEditor(empId) {
     '<div class="field"><label>員工編號</label><input id="edEmpCode" class="input" value="' + esc(e ? e.empCode : '') + '" /></div>' +
     '<div class="field"><label>姓名</label><input id="edEmpName" class="input" value="' + esc(e ? e.name : '') + '" /></div>' +
     '<div class="field"><label>密碼（明碼）</label><input id="edEmpPw" class="input" value="' + esc(e ? e.password : '') + '" /></div>' +
+    '<div class="field"><label>所屬場別' + (isSupervisor() ? '（未勾選則暫顯示全部）' : '（必選至少 1 個負責場別）') + '</label>' +
+      buildSiteCheckboxes('ed-emp-site', e ? e.siteIds : []) + '</div>' +
     '<div class="field"><label><input id="edEmpActive" type="checkbox" ' + (!e || e.active ? 'checked' : '') + ' /> 啟用</label></div>' +
     '<button class="btn btn-primary btn-block" onclick="saveEmp(\'' + esc(empId || '') + '\')">儲存</button>';
   document.getElementById('editModal').classList.add('show');
 }
-
 function saveEmp(empId) {
+  var siteIds = Array.prototype.slice.call(document.querySelectorAll('.ed-emp-site:checked')).map(function(el) { return el.value; });
   setLoading(true, '儲存員工帳號…');
   callApi('ciAdminSaveEmployee', {
-    adminToken: STATE.adminToken,
-    empId: empId,
+    adminToken: STATE.adminToken, empId: empId,
     empCode: document.getElementById('edEmpCode').value.trim(),
     name: document.getElementById('edEmpName').value.trim(),
     password: document.getElementById('edEmpPw').value.trim(),
+    siteIds: siteIds,
     active: document.getElementById('edEmpActive').checked
-  }).then(function() {
-    closeEditModal();
-    showToast('已儲存員工帳號');
-    return loadAdminMeta();
-  }).catch(function(err) { alert(err.message || '儲存失敗'); })
-    .finally(function() { setLoading(false); });
+  }).then(function() { closeEditModal(); showToast('已儲存員工帳號'); return loadAdminMeta(); })
+    .catch(function(err) { alert(err.message || '儲存失敗'); }).finally(function() { setLoading(false); });
 }
-
 function deleteEmp(empId) {
   if (!confirm('確定刪除此員工帳號？')) return;
   setLoading(true, '刪除中…');
   callApi('ciAdminDeleteEmployee', { adminToken: STATE.adminToken, empId: empId })
     .then(function() { showToast('已刪除員工帳號'); return loadAdminMeta(); })
-    .catch(function(err) { alert(err.message || '刪除失敗'); })
-    .finally(function() { setLoading(false); });
+    .catch(function(err) { alert(err.message || '刪除失敗'); }).finally(function() { setLoading(false); });
+}
+
+/* 管理員帳號指派 CRUD（僅主管） */
+function renderAdminAccounts() {
+  var box = document.getElementById('adminAccountsList');
+  var list = STATE.adminMeta.admins || [];
+  if (!list.length) { box.innerHTML = '<p class="muted">目前尚未建立其他管理員／主管帳號。</p>'; return; }
+  var siteMap = {}; STATE.adminMeta.sites.forEach(function(s) { siteMap[s.siteId] = s.siteName; });
+  box.innerHTML = list.map(function(a) {
+    var roleBadge = a.role === 'supervisor'
+      ? '<span class="badge badge-sup">主管</span>'
+      : '<span class="badge badge-adm">場別管理員</span>';
+    var scopeText = a.role === 'supervisor'
+      ? '全部場別'
+      : ((a.siteIds || []).map(function(id) { return siteMap[id] || id; }).join('、') || '未指派');
+    return '<div class="list-item"><div class="list-main">' +
+      '<div class="list-title">' + esc(a.username + '（' + a.name + '）') + ' ' + roleBadge + (a.active ? '' : ' <span class="badge badge-off">停用</span>') + '</div>' +
+      '<div class="list-sub">密碼：' + esc(a.password) + ' ｜ 權限範圍：' + esc(scopeText) + '</div></div>' +
+      '<div class="row-actions">' +
+        '<button class="btn btn-sm btn-ghost" onclick="openAdminEditor(\'' + esc(a.adminId) + '\')">編輯</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="deleteAdminAccount(\'' + esc(a.adminId) + '\')">刪除</button>' +
+      '</div></div>';
+  }).join('');
+}
+function toggleAdminSitesField() {
+  var role = document.getElementById('edAdmRole').value;
+  document.getElementById('edAdmSitesWrap').classList.toggle('hidden', role === 'supervisor');
+}
+function openAdminEditor(adminId) {
+  var a = adminId ? (STATE.adminMeta.admins || []).filter(function(x) { return x.adminId === adminId; })[0] : null;
+  var role = a ? a.role : 'site_admin';
+  document.getElementById('editModalTitle').textContent = a ? '編輯管理員帳號' : '新增管理員帳號';
+  document.getElementById('editModalBody').innerHTML =
+    '<div class="field"><label>登入帳號</label><input id="edAdmUser" class="input" value="' + esc(a ? a.username : '') + '" /></div>' +
+    '<div class="field"><label>顯示姓名</label><input id="edAdmName" class="input" value="' + esc(a ? a.name : '') + '" /></div>' +
+    '<div class="field"><label>密碼（明碼）</label><input id="edAdmPw" class="input" value="' + esc(a ? a.password : '') + '" /></div>' +
+    '<div class="field"><label>角色權限</label><select id="edAdmRole" class="input" onchange="toggleAdminSitesField()">' +
+      '<option value="site_admin"' + (role === 'site_admin' ? ' selected' : '') + '>場別管理員（僅管理指派場別）</option>' +
+      '<option value="supervisor"' + (role === 'supervisor' ? ' selected' : '') + '>主管（全部場別與帳號權限）</option>' +
+    '</select></div>' +
+    '<div class="field' + (role === 'supervisor' ? ' hidden' : '') + '" id="edAdmSitesWrap"><label>負責場別（至少勾選 1 個）</label>' +
+      buildSiteCheckboxes('ed-adm-site', a ? a.siteIds : []) + '</div>' +
+    '<div class="field"><label><input id="edAdmActive" type="checkbox" ' + (!a || a.active ? 'checked' : '') + ' /> 啟用</label></div>' +
+    '<button class="btn btn-primary btn-block" onclick="saveAdminAccount(\'' + esc(adminId || '') + '\')">儲存</button>';
+  document.getElementById('editModal').classList.add('show');
+}
+function saveAdminAccount(adminId) {
+  var siteIds = Array.prototype.slice.call(document.querySelectorAll('.ed-adm-site:checked')).map(function(el) { return el.value; });
+  setLoading(true, '儲存管理員帳號…');
+  callApi('ciAdminSaveAdmin', {
+    adminToken: STATE.adminToken, adminId: adminId,
+    username: document.getElementById('edAdmUser').value.trim(),
+    name: document.getElementById('edAdmName').value.trim(),
+    password: document.getElementById('edAdmPw').value.trim(),
+    role: document.getElementById('edAdmRole').value,
+    siteIds: siteIds,
+    active: document.getElementById('edAdmActive').checked
+  }).then(function() { closeEditModal(); showToast('已儲存管理員帳號'); return loadAdminMeta(); })
+    .catch(function(err) { alert(err.message || '儲存失敗'); }).finally(function() { setLoading(false); });
+}
+function deleteAdminAccount(adminId) {
+  if (!confirm('確定刪除此管理員帳號？')) return;
+  setLoading(true, '刪除中…');
+  callApi('ciAdminDeleteAdmin', { adminToken: STATE.adminToken, adminId: adminId })
+    .then(function() { showToast('已刪除管理員帳號'); return loadAdminMeta(); })
+    .catch(function(err) { alert(err.message || '刪除失敗'); }).finally(function() { setLoading(false); });
 }
 
 function changeAdminPassword() {
@@ -1535,64 +1326,31 @@ function changeAdminPassword() {
   if (newPw.length < 4) { alert('新密碼長度至少需 4 碼。'); return; }
   setLoading(true, '更新密碼中…');
   callApi('ciAdminChangePassword', { adminToken: STATE.adminToken, newPassword: newPw })
-    .then(function() {
-      document.getElementById('inNewAdmPw').value = '';
-      showToast('管理員密碼已更新');
-    })
-    .catch(function(err) { alert(err.message || '更新失敗'); })
-    .finally(function() { setLoading(false); });
+    .then(function() { document.getElementById('inNewAdmPw').value = ''; showToast('密碼已更新'); })
+    .catch(function(err) { alert(err.message || '更新失敗'); }).finally(function() { setLoading(false); });
 }
-
 function runCleanupOrphans() {
   if (!confirm('將掃描雲端硬碟「巡邏打卡照片」資料夾，並將已不在試算表紀錄中的照片移至垃圾桶，確定執行嗎？')) return;
   setLoading(true, '掃描清理中…');
   callApi('ciCleanupOrphanPhotos', { adminToken: STATE.adminToken })
-    .then(function(res) {
-      alert('清理完成：已移除 ' + res.trashed + ' 張孤兒照片，保留 ' + res.kept + ' 張有效照片。');
-    })
-    .catch(function(err) { alert(err.message || '清理失敗'); })
-    .finally(function() { setLoading(false); });
+    .then(function(res) { alert('清理完成：已移除 ' + res.trashed + ' 張孤兒照片，保留 ' + res.kept + ' 張有效照片。'); })
+    .catch(function(err) { alert(err.message || '清理失敗'); }).finally(function() { setLoading(false); });
 }
+function closeEditModal() { document.getElementById('editModal').classList.remove('show'); }
 
-function closeEditModal() {
-  document.getElementById('editModal').classList.remove('show');
-}
-
-/**
- * ============================================================
- * 初始化
- * ============================================================
- */
 (function init() {
-  if (IS_EMBEDDED) {
-    document.getElementById('btnPortalBack').classList.remove('hidden');
-  }
-  if (!isAllowedBrowser()) {
-    document.getElementById('browserGate').classList.remove('hidden');
-    return;
-  }
+  if (IS_EMBEDDED) document.getElementById('btnPortalBack').classList.remove('hidden');
+  if (!isAllowedBrowser()) { document.getElementById('browserGate').classList.remove('hidden'); return; }
   if (!isMobileDevice()) {
     document.getElementById('tabEmpLogin').classList.add('hidden');
     document.getElementById('desktopEmpBlockNote').classList.remove('hidden');
     switchLoginTab('admin');
   }
   updateOnlineBanner();
-  window.addEventListener('online', function() {
-    updateOnlineBanner();
-    syncQueue(false);
-  });
+  window.addEventListener('online', function() { updateOnlineBanner(); syncQueue(false); });
   window.addEventListener('offline', updateOnlineBanner);
-  document.addEventListener('visibilitychange', function() {
-    if (document.visibilityState === 'visible' && navigator.onLine) {
-      syncQueue(false);
-    }
-  });
-
-  refreshQueueBadge().then(function() {
-    if (navigator.onLine) syncQueue(false);
-  });
-
-  // 還原同一分頁內的員工登入狀態
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible' && navigator.onLine) syncQueue(false); });
+  refreshQueueBadge().then(function() { if (navigator.onLine) syncQueue(false); });
   try {
     var saved = JSON.parse(sessionStorage.getItem('ci_emp_session') || 'null');
     if (saved && saved.empCreds) {
@@ -1600,7 +1358,6 @@ function closeEditModal() {
       document.getElementById('inEmpPw').value = saved.empCreds.password || '';
     }
   } catch (e) {}
-
   showView('viewLogin');
 })();
 </script>
