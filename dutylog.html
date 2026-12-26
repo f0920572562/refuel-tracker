@@ -538,21 +538,23 @@
     .brand-title h1 { font-size: 16px; }
     .nav-tabs { width: 100%; }
     .nav-tab[data-tab="single"],
-    .nav-tab[data-tab="merge"],
     .desktop-only,
     #tab-single,
-    #tab-merge,
     body.admin-unlocked .nav-tab[data-tab="single"],
     body.admin-unlocked .desktop-only {
       display: none !important;
     }
+    .nav-tab[data-tab="merge"],
     .nav-tab[data-tab="form"],
     .nav-tab[data-tab="manage"] {
-      flex: 1;
+      flex: 1 0 auto;
       justify-content: center;
       padding: 10px 8px;
-      font-size: 13.5px;
+      font-size: 13px;
     }
+    .merge-toolbar-top .field-inline { flex: 1 1 140px; min-width: 0; }
+    .merge-print-wrap { width: 100%; margin-left: 0; }
+    .merge-print-wrap .btn { width: 100%; }
     .dyn-grid-work { grid-template-columns: 1fr; }
     .dyn-grid-sign { grid-template-columns: 1fr 1fr; }
     .main-wrap { padding: 0 10px; margin-top: 12px; }
@@ -948,7 +950,7 @@
         </div>
         <div class="field-inline" style="min-width:165px;">
           <label class="lbl" for="mergeDate">查詢日期</label>
-          <input id="mergeDate" type="date" class="input" value="2026-12-23" onchange="onMergeFilterChange()">
+          <input id="mergeDate" type="date" class="input" value="" onchange="mergeDateUserChanged=true; onMergeFilterChange()">
         </div>
         <div class="merge-auto-hint">
           <span>自動帶入當日早晚班（或同日多筆）紀錄合併（緊湊模式）</span>
@@ -1893,7 +1895,8 @@ function detectIssues(data) {
 
 // ============ NAVIGATION ============
 const MOBILE_MEDIA_QUERY = '(max-width: 767px)';
-const MOBILE_ALLOWED_TABS = ['form', 'manage'];
+const MOBILE_ALLOWED_TABS = ['merge', 'form', 'manage'];
+let mergeDateUserChanged = false;
 
 function isMobileView() {
   return !!(window.matchMedia && window.matchMedia(MOBILE_MEDIA_QUERY).matches);
@@ -3168,7 +3171,7 @@ function finishSubmitSuccess(rec, isEdit, rev) {
 
 function jumpToSingle(idx) {
   if (!state.adminUnlocked) { showToast('單筆套印功能需輸入管理密碼後才能使用', 'warn'); return; }
-  if (isMobileView()) { showToast('手機版僅顯示「日誌填寫」與「記錄修改」，套印預覽請使用電腦版', 'warn'); return; }
+  if (isMobileView()) { showToast('單筆套印請使用電腦版', 'warn'); return; }
   switchTab('single');
   document.getElementById('singleUnitFilter').value = '';
   refreshSingleDropdown(false);
@@ -4374,6 +4377,10 @@ function syncFromCloud(showLockWhileSync = false) {
           updatedBy: r.updatedBy || '',
           revisions: r.revisions || []
         }));
+        const mergeDateEl = document.getElementById('mergeDate');
+        if (mergeDateEl && (!mergeDateUserChanged || !mergeDateEl.value)) {
+          mergeDateEl.value = getRefTodayStr();
+        }
         refreshUnitSelectors(); refreshSingleDropdown(true); renderSingleSheet(); onMergeFilterChange(true); renderKPIs();
         if (state.adminUnlocked && res.adminValid === false) lockAdminMode(true);
         renderManageTable();
@@ -4396,6 +4403,8 @@ function syncFromCloud(showLockWhileSync = false) {
 
 // ============ BOOT ============
 (function boot() {
+  const mergeDateEl = document.getElementById('mergeDate');
+  if (mergeDateEl && !mergeDateEl.value) mergeDateEl.value = getRefTodayStr();
   initFormWidgets();
   updateCancelEditBtn();
   ensureValidTabForViewport(true);
