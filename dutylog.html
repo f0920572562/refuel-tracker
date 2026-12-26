@@ -956,7 +956,7 @@
           <span>自動帶入當日早晚班（或同日多筆）紀錄合併（緊湊模式）</span>
         </div>
         <div class="merge-print-wrap">
-          <button class="btn btn-primary" onclick="printSheet('merge')">列印合併 A4 直式</button>
+          <button id="btnMergePrint" class="btn btn-primary" onclick="printSheet('merge')">列印合併 A4 直式</button>
         </div>
       </div>
       <div class="toolbar admin-only-flex" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);align-items:flex-end;">
@@ -1945,10 +1945,104 @@ function switchManageSub(sub) {
   if (sub === 'audit' && state.adminUnlocked) renderGlobalAudit();
 }
 
+let _pdfLibsPromise = null;
+function loadPdfLibs() {
+  if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+  if (_pdfLibsPromise) return _pdfLibsPromise;
+  const loadScript = src => new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('無法載入 PDF 元件：' + src));
+    document.head.appendChild(s);
+  });
+  _pdfLibsPromise = Promise.all([
+    window.html2canvas ? Promise.resolve() : loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),
+    (window.jspdf && window.jspdf.jsPDF) ? Promise.resolve() : loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
+  ]).catch(err => { _pdfLibsPromise = null; throw err; });
+  return _pdfLibsPromise;
+}
+
+async function exportSheetToPdf(target) {
+  const containerId = target === 'merge' ? 'mergeSheetContainer' : 'singleSheetContainer';
+  const paper = document.querySelector(`#${containerId} .a4-paper`);
+  if (!paper) { showToast('找不到可匯出的表單內容', 'warn'); return; }
+
+  const btn = target === 'merge' ? document.getElementById('btnMergePrint') : null;
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '正在生成 PDF...'; }
+  showToast('正在生成 A4 PDF，請稍候...', 'ok');
+
+  let host = null;
+  try {
+    await loadPdfLibs();
+    host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-99999px;top:0;width:720px;background:#fff;padding:0;margin:0;z-index:-1;';
+    const clone = paper.cloneNode(true);
+    clone.style.cssText = 'width:720px;min-width:720px;max-width:720px;margin:0;padding:8px;border:none;box-shadow:none;background:#fff;';
+    clone.querySelectorAll('.sci-flag').forEach(el => {
+      el.style.background = 'none';
+      el.style.color = '#000';
+      el.style.padding = '0';
+    });
+    // 將 vertical-rl 轉為逐字換行，避免 html2canvas 在手機瀏覽器直書偏移
+    clone.querySelectorAll('.vtext').forEach(el => {
+      const txt = (el.textContent || '').trim();
+      el.style.writingMode = 'horizontal-tb';
+      el.style.letterSpacing = '0';
+      el.style.lineHeight = '1.35';
+      el.innerHTML = Array.from(txt).map(ch => esc(ch)).join('<br>');
+    });
+    host.appendChild(clone);
+    document.body.appendChild(host);
+
+    const canvas = await window.html2canvas(clone, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      width: 720,
+      windowWidth: 1024
+    });
+
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = 210, pageH = 297, margin = 10;
+    const maxW = pageW - margin * 2;
+    const maxH = pageH - margin * 2;
+    const imgW = canvas.width, imgH = canvas.height;
+    const ratio = Math.min(maxW / imgW, maxH / imgH);
+    const renderW = imgW * ratio;
+    const renderH = imgH * ratio;
+    const offsetX = (pageW - renderW) / 2;
+    const offsetY = margin;
+
+    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+    pdf.addImage(imgData, 'JPEG', offsetX, offsetY, renderW, renderH);
+
+    const unit = (document.getElementById('mergeUnit')?.value || '工作日誌').trim();
+    const date = (document.getElementById('mergeDate')?.value || getRefTodayStr()).trim();
+    const filename = `工作日誌_${unit}_${date}.pdf`;
+    pdf.save(filename);
+    showToast(`已下載 PDF：${filename}`, 'ok');
+  } catch (err) {
+    showToast('PDF 生成失敗，改用瀏覽器列印：' + (err && err.message ? err.message : ''), 'warn');
+    document.body.classList.remove('print-target-single', 'print-target-merge');
+    document.body.classList.add(target === 'merge' ? 'print-target-merge' : 'print-target-single');
+    setTimeout(() => window.print(), 60);
+  } finally {
+    if (host && host.parentNode) host.parentNode.removeChild(host);
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
+  }
+}
+
 function printSheet(target) {
   if (!ensureCloudReady()) return;
   if (target === 'single' && !state.adminUnlocked) {
     showToast('單筆套印功能需輸入管理密碼後才能使用', 'warn');
+    return;
+  }
+  if (target === 'merge' && isMobileView()) {
+    exportSheetToPdf('merge');
     return;
   }
   document.body.classList.remove('print-target-single', 'print-target-merge');
