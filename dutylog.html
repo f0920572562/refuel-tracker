@@ -1409,6 +1409,36 @@
   </div>
 </div>
 
+<!-- Modal: Mobile Export & Share (Image / PDF) -->
+<div id="mobileExportModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-head">
+      <h3>匯出與分享合併日誌</h3>
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeMobileExportModal()">關閉</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <div id="mobileExportChoose" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;font-size:13px;color:var(--slate);">請選擇要生成的格式，完成後將直接呼叫手機分享（不需先下載）：</p>
+        <button type="button" class="btn btn-primary btn-touch" style="width:100%;" onclick="prepareMobileExport('image')">🖼️ 生成圖片（PNG）並分享</button>
+        <button type="button" class="btn btn-accent btn-touch" style="width:100%;" onclick="prepareMobileExport('pdf')">📄 生成 PDF（A4 直式）並分享</button>
+      </div>
+      <div id="mobileExportLoading" style="display:none;text-align:center;padding:18px 8px;">
+        <div class="cloud-spinner" style="margin:0 auto 10px;"></div>
+        <div id="mobileExportLoadingText" style="font-size:14px;font-weight:700;color:var(--navy);">正在生成檔案...</div>
+      </div>
+      <div id="mobileExportReady" style="display:none;flex-direction:column;gap:10px;">
+        <div id="mobileExportReadyMsg" style="font-size:13px;font-weight:600;color:var(--slate);text-align:center;"></div>
+        <div id="mobileExportPreviewWrap" style="display:none;max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:#f8fafc;padding:6px;text-align:center;">
+          <img id="mobileExportPreviewImg" alt="日誌預覽圖" style="max-width:100%;height:auto;border-radius:4px;display:block;margin:0 auto;">
+        </div>
+        <button type="button" id="btnTriggerNativeShare" class="btn btn-primary btn-touch" style="width:100%;" onclick="triggerPendingShare()">📤 立即透過手機分享</button>
+        <button type="button" id="btnFallbackDownload" class="btn btn-outline btn-touch" style="width:100%;" onclick="downloadPendingExport()">⬇️ 改為下載檔案</button>
+        <button type="button" class="btn btn-sm btn-outline" style="width:100%;" onclick="resetMobileExportModal()">← 重新選擇格式</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Modal: Batch Cloud Sync Progress -->
 <div id="batchProgressModal" class="modal-backdrop">
   <div class="modal-box" style="max-width:440px;">
@@ -1946,36 +1976,58 @@ function switchManageSub(sub) {
 }
 
 let _pdfLibsPromise = null;
-function loadPdfLibs() {
-  if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
-  if (_pdfLibsPromise) return _pdfLibsPromise;
+let _pendingExport = null;
+
+function loadExportLibs(needPdf) {
+  const hasCanvas = !!window.html2canvas;
+  const hasPdf = !!(window.jspdf && window.jspdf.jsPDF);
+  if (hasCanvas && (!needPdf || hasPdf)) return Promise.resolve();
   const loadScript = src => new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('無法載入 PDF 元件：' + src));
+    s.onerror = () => reject(new Error('無法載入匯出元件：' + src));
     document.head.appendChild(s);
   });
-  _pdfLibsPromise = Promise.all([
-    window.html2canvas ? Promise.resolve() : loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),
-    (window.jspdf && window.jspdf.jsPDF) ? Promise.resolve() : loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')
-  ]).catch(err => { _pdfLibsPromise = null; throw err; });
-  return _pdfLibsPromise;
+  const tasks = [];
+  if (!hasCanvas) tasks.push(loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'));
+  if (needPdf && !hasPdf) tasks.push(loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'));
+  return Promise.all(tasks);
 }
 
-async function exportSheetToPdf(target) {
-  const containerId = target === 'merge' ? 'mergeSheetContainer' : 'singleSheetContainer';
-  const paper = document.querySelector(`#${containerId} .a4-paper`);
+function clearPendingExport() {
+  if (_pendingExport && _pendingExport.blobUrl) {
+    try { URL.revokeObjectURL(_pendingExport.blobUrl); } catch (e) {}
+  }
+  _pendingExport = null;
+}
+
+function resetMobileExportModal() {
+  clearPendingExport();
+  document.getElementById('mobileExportChoose').style.display = 'flex';
+  document.getElementById('mobileExportLoading').style.display = 'none';
+  document.getElementById('mobileExportReady').style.display = 'none';
+  document.getElementById('mobileExportPreviewWrap').style.display = 'none';
+  document.getElementById('mobileExportPreviewImg').removeAttribute('src');
+}
+
+function closeMobileExportModal() {
+  clearPendingExport();
+  closeModal('mobileExportModal');
+}
+
+function openMobileExportModal() {
+  const paper = document.querySelector('#mergeSheetContainer .a4-paper');
   if (!paper) { showToast('找不到可匯出的表單內容', 'warn'); return; }
+  resetMobileExportModal();
+  openModal('mobileExportModal');
+}
 
-  const btn = target === 'merge' ? document.getElementById('btnMergePrint') : null;
-  const origText = btn ? btn.textContent : '';
-  if (btn) { btn.disabled = true; btn.textContent = '正在生成 PDF...'; }
-  showToast('正在生成 A4 PDF，請稍候...', 'ok');
-
+async function renderMergeSheetCanvas() {
+  const paper = document.querySelector('#mergeSheetContainer .a4-paper');
+  if (!paper) throw new Error('找不到表單內容');
   let host = null;
   try {
-    await loadPdfLibs();
     host = document.createElement('div');
     host.style.cssText = 'position:fixed;left:-99999px;top:0;width:720px;background:#fff;padding:0;margin:0;z-index:-1;';
     const clone = paper.cloneNode(true);
@@ -1996,43 +2048,151 @@ async function exportSheetToPdf(target) {
     host.appendChild(clone);
     document.body.appendChild(host);
 
-    const canvas = await window.html2canvas(clone, {
+    return await window.html2canvas(clone, {
       scale: 2,
       useCORS: true,
       backgroundColor: '#ffffff',
       width: 720,
       windowWidth: 1024
     });
-
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const pageW = 210, pageH = 297, margin = 10;
-    const maxW = pageW - margin * 2;
-    const maxH = pageH - margin * 2;
-    const imgW = canvas.width, imgH = canvas.height;
-    const ratio = Math.min(maxW / imgW, maxH / imgH);
-    const renderW = imgW * ratio;
-    const renderH = imgH * ratio;
-    const offsetX = (pageW - renderW) / 2;
-    const offsetY = margin;
-
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-    pdf.addImage(imgData, 'JPEG', offsetX, offsetY, renderW, renderH);
-
-    const unit = (document.getElementById('mergeUnit')?.value || '工作日誌').trim();
-    const date = (document.getElementById('mergeDate')?.value || getRefTodayStr()).trim();
-    const filename = `工作日誌_${unit}_${date}.pdf`;
-    pdf.save(filename);
-    showToast(`已下載 PDF：${filename}`, 'ok');
-  } catch (err) {
-    showToast('PDF 生成失敗，改用瀏覽器列印：' + (err && err.message ? err.message : ''), 'warn');
-    document.body.classList.remove('print-target-single', 'print-target-merge');
-    document.body.classList.add(target === 'merge' ? 'print-target-merge' : 'print-target-single');
-    setTimeout(() => window.print(), 60);
   } finally {
     if (host && host.parentNode) host.parentNode.removeChild(host);
-    if (btn) { btn.disabled = false; btn.textContent = origText; }
   }
+}
+
+function canNativeShareFile(file) {
+  try {
+    return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+  } catch (e) {
+    return false;
+  }
+}
+
+function showMobileExportReady(hintMsg) {
+  if (!_pendingExport) return;
+  const { file, blobUrl, type, filename } = _pendingExport;
+  const shareSupported = canNativeShareFile(file);
+  document.getElementById('mobileExportChoose').style.display = 'none';
+  document.getElementById('mobileExportLoading').style.display = 'none';
+  document.getElementById('mobileExportReady').style.display = 'flex';
+
+  const shareBtn = document.getElementById('btnTriggerNativeShare');
+  const dlBtn = document.getElementById('btnFallbackDownload');
+  const msgEl = document.getElementById('mobileExportReadyMsg');
+  const previewWrap = document.getElementById('mobileExportPreviewWrap');
+  const previewImg = document.getElementById('mobileExportPreviewImg');
+
+  if (type === 'image') {
+    previewImg.src = blobUrl;
+    previewWrap.style.display = 'block';
+  } else {
+    previewWrap.style.display = 'none';
+  }
+
+  if (shareSupported) {
+    shareBtn.style.display = 'inline-flex';
+    dlBtn.textContent = '⬇️ 改為下載檔案';
+    msgEl.textContent = hintMsg || `已生成 ${filename}，請點選下方按鈕直接分享：`;
+  } else {
+    shareBtn.style.display = 'none';
+    dlBtn.textContent = '⬇️ 下載檔案';
+    msgEl.textContent = type === 'image'
+      ? '目前瀏覽器不支援直接分享檔案，可長按上方圖片儲存／轉傳，或點選下方下載：'
+      : '目前瀏覽器不支援直接分享 PDF，請點選下方按鈕下載：';
+  }
+}
+
+async function prepareMobileExport(type) {
+  clearPendingExport();
+  document.getElementById('mobileExportChoose').style.display = 'none';
+  document.getElementById('mobileExportReady').style.display = 'none';
+  document.getElementById('mobileExportLoading').style.display = 'block';
+  document.getElementById('mobileExportLoadingText').textContent =
+    type === 'image' ? '正在生成高解析度圖片（PNG）...' : '正在生成 A4 直式 PDF...';
+
+  try {
+    await loadExportLibs(type === 'pdf');
+    const canvas = await renderMergeSheetCanvas();
+    const unit = (document.getElementById('mergeUnit')?.value || '工作日誌').trim();
+    const date = (document.getElementById('mergeDate')?.value || getRefTodayStr()).trim();
+
+    let blob, filename, mime;
+    if (type === 'image') {
+      mime = 'image/png';
+      filename = `工作日誌_${unit}_${date}.png`;
+      blob = await new Promise((resolve, reject) => {
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('圖片生成失敗')), 'image/png');
+      });
+    } else {
+      mime = 'application/pdf';
+      filename = `工作日誌_${unit}_${date}.pdf`;
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210, pageH = 297, margin = 10;
+      const maxW = pageW - margin * 2, maxH = pageH - margin * 2;
+      const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+      const renderW = canvas.width * ratio, renderH = canvas.height * ratio;
+      const offsetX = (pageW - renderW) / 2;
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', offsetX, margin, renderW, renderH);
+      blob = pdf.output('blob');
+    }
+
+    const file = new File([blob], filename, { type: mime });
+    const blobUrl = URL.createObjectURL(blob);
+    _pendingExport = { file, blob, blobUrl, filename, type };
+
+    // 若瀏覽器支援檔案分享，先嘗試直接喚起系統分享選單
+    if (canNativeShareFile(file)) {
+      try {
+        await navigator.share({ files: [file], title: filename });
+        showToast('已完成分享', 'ok');
+        closeMobileExportModal();
+        return;
+      } catch (shareErr) {
+        if (shareErr && shareErr.name === 'AbortError') {
+          showMobileExportReady(`已取消分享，可再次點選分享或改為下載：`);
+          return;
+        }
+        // 例如 iOS Safari 因生成耗時導致手勢逾時，顯示按鈕讓使用者輕點一次立即觸發分享
+        showMobileExportReady(`檔案已就緒（${filename}），請點選下方「立即透過手機分享」：`);
+        return;
+      }
+    }
+
+    showMobileExportReady();
+  } catch (err) {
+    showToast('生成失敗：' + (err && err.message ? err.message : '未知錯誤'), 'err');
+    resetMobileExportModal();
+  }
+}
+
+async function triggerPendingShare() {
+  if (!_pendingExport) return;
+  const { file, filename } = _pendingExport;
+  if (!canNativeShareFile(file)) {
+    showToast('目前瀏覽器不支援直接分享，請改用下載', 'warn');
+    return;
+  }
+  try {
+    await navigator.share({ files: [file], title: filename });
+    showToast('已完成分享', 'ok');
+    closeMobileExportModal();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    showToast('分享失敗，請改點「下載檔案」', 'warn');
+  }
+}
+
+function downloadPendingExport() {
+  if (!_pendingExport) return;
+  const { blobUrl, filename } = _pendingExport;
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast(`已下載：${filename}`, 'ok');
 }
 
 function printSheet(target) {
@@ -2042,7 +2202,7 @@ function printSheet(target) {
     return;
   }
   if (target === 'merge' && isMobileView()) {
-    exportSheetToPdf('merge');
+    openMobileExportModal();
     return;
   }
   document.body.classList.remove('print-target-single', 'print-target-merge');
