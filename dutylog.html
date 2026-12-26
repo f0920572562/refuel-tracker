@@ -211,6 +211,32 @@
     padding: 12px; border: 1px solid #cbd5e1;
     box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
   }
+  /* Screen-only rendering of the merge form. The A4 source stays unchanged for print and export. */
+  .merge-preview-tools { display: none; }
+  @media screen and (max-width: 767px) {
+    .merge-preview-card { padding: 8px; }
+    .merge-preview-tools {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px; margin: 0 0 8px; color: var(--muted); font-size: 13px;
+    }
+    .merge-preview-tools .btn { min-height: 38px; }
+    #mergeSheetContainer { padding: 0; max-width: 100%; overflow-x: auto; }
+    #mergeSheetContainer.merge-preview-ready .merge-sheet-fit {
+      position: relative; width: var(--sheet-width, 100%); height: var(--sheet-height, auto);
+      margin: 0 auto; overflow: hidden; box-sizing: border-box;
+    }
+    #mergeSheetContainer.merge-preview-ready .merge-sheet-fit > .a4-paper {
+      position: absolute; top: 0; left: 0; width: 720px; min-width: 720px; max-width: 720px;
+      margin: 0; transform: scale(var(--sheet-scale, 1)); transform-origin: top left;
+      box-shadow: none; cursor: zoom-in;
+    }
+    #mergeSheetContainer.merge-preview-ready:not(.merge-preview-zoomed) { overflow: hidden; }
+    #mergeSheetContainer.merge-preview-ready.merge-preview-zoomed {
+      overflow: auto; max-height: 72vh; overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    #mergeSheetContainer.merge-preview-ready.merge-preview-zoomed .merge-sheet-fit > .a4-paper { cursor: zoom-out; }
+  }
   table.official-form {
     width: 100%; border-collapse: collapse; table-layout: fixed;
     color: #000; font-size: 11.5px; line-height: 1.3;
@@ -895,7 +921,7 @@
     <div class="brand-row">
       <div class="brand-title">
         <button id="btnPortalBack" type="button" class="btn-portal-back" onclick="goPortalHome()">← 返回站點首頁</button>
-        <h1>工作日誌</h1>
+        <h1>駐點工作日誌</h1>
       </div>
       <div class="header-status">
         <span id="connPill" class="mode-pill"><span class="dot"></span><span id="connText">連線中</span></span>
@@ -982,7 +1008,11 @@
       </div>
     </div>
     <div id="mergeAlerts" class="no-print"></div>
-    <div class="card">
+    <div class="card merge-preview-card">
+      <div class="merge-preview-tools no-print">
+        <span id="mergePreviewHint">A4 預覽・點一下表格放大</span>
+        <button id="mergePreviewToggle" type="button" class="btn btn-outline" aria-controls="mergeSheetContainer" aria-pressed="false" onclick="toggleMergePreview()">放大檢視</button>
+      </div>
       <div class="sheet-scroll" id="mergeSheetContainer"></div>
     </div>
   </section>
@@ -2498,6 +2528,118 @@ function onMergeFilterChange(keepSelection = false) {
   renderMergeSheet();
 }
 
+// ============ MOBILE MERGE PREVIEW (presentation only) ============
+let mergePreviewZoomed = false;
+let mergePreviewLayoutFrame = 0;
+let mergePreviewObserver = null;
+function scheduleMergePreviewLayout() {
+  if (mergePreviewLayoutFrame) return;
+  mergePreviewLayoutFrame = requestAnimationFrame(() => {
+    mergePreviewLayoutFrame = 0;
+    updateMergePreviewLayout();
+  });
+}
+function updateMergePreviewLayout() {
+  const viewport = document.getElementById('mergeSheetContainer');
+  const frame = viewport?.querySelector('.merge-sheet-fit');
+  const paper = frame?.querySelector('.a4-paper');
+  if (!viewport || !frame || !paper) return;
+  const mobile = isMobileView();
+  if (!mobile) {
+    viewport.classList.remove('merge-preview-ready', 'merge-preview-zoomed');
+    mergePreviewZoomed = false;
+    viewport.scrollLeft = 0; viewport.scrollTop = 0;
+    updateMergePreviewControls();
+    return;
+  }
+  const available = viewport.clientWidth;
+  if (available <= 0) return;
+  // The original form is always laid out at its full paper width. Only its on-screen scale changes.
+  viewport.classList.add('merge-preview-ready');
+  viewport.classList.toggle('merge-preview-zoomed', mergePreviewZoomed);
+  const paperW = paper.offsetWidth;
+  const paperH = paper.offsetHeight;
+  if (!paperW || !paperH) return;
+  const fit = Math.min(1, Math.floor((available / paperW) * 10000) / 10000);
+  const scale = mergePreviewZoomed ? 1.25 : fit;
+  const setPropertyIfChanged = (name, value) => {
+    if (frame.style.getPropertyValue(name) !== value) frame.style.setProperty(name, value);
+  };
+  setPropertyIfChanged('--sheet-scale', String(scale));
+  setPropertyIfChanged('--sheet-width', Math.ceil(paperW * scale) + 'px');
+  setPropertyIfChanged('--sheet-height', Math.ceil(paperH * scale) + 'px');
+  updateMergePreviewControls();
+}
+function updateMergePreviewControls() {
+  const button = document.getElementById('mergePreviewToggle');
+  const hint = document.getElementById('mergePreviewHint');
+  if (button) {
+    button.textContent = mergePreviewZoomed ? '縮回全頁' : '放大檢視';
+    button.setAttribute('aria-pressed', String(mergePreviewZoomed));
+  }
+  if (hint) hint.textContent = mergePreviewZoomed
+    ? '已放大・可左右及上下滑動'
+    : 'A4 預覽・點一下表格放大';
+}
+function setMergePreviewHTML(html) {
+  const viewport = document.getElementById('mergeSheetContainer');
+  if (!viewport) return;
+  if (mergePreviewObserver) mergePreviewObserver.disconnect();
+  mergePreviewZoomed = false;
+  viewport.classList.remove('merge-preview-ready', 'merge-preview-zoomed');
+  viewport.innerHTML = '<div class="merge-sheet-fit">' + html + '</div>';
+  viewport.scrollLeft = 0; viewport.scrollTop = 0;
+  updateMergePreviewControls();
+  if (typeof ResizeObserver === 'function') {
+    mergePreviewObserver = new ResizeObserver(scheduleMergePreviewLayout);
+    mergePreviewObserver.observe(viewport);
+    const paper = viewport.querySelector('.a4-paper');
+    if (paper) mergePreviewObserver.observe(paper);
+  }
+  scheduleMergePreviewLayout();
+}
+function toggleMergePreview(event) {
+  if (!isMobileView() || document.body.classList.contains('cloud-locked')) return;
+  const viewport = document.getElementById('mergeSheetContainer');
+  const paper = viewport?.querySelector('.a4-paper');
+  if (!paper) return;
+  let focus = null;
+  // When the user taps a region of the form, it remains near the center after enlarging.
+  if (!mergePreviewZoomed && event && paper.contains(event.target)) {
+    const rect = paper.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      focus = { x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+                y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) };
+    }
+  }
+  mergePreviewZoomed = !mergePreviewZoomed;
+  updateMergePreviewLayout();
+  if (mergePreviewZoomed && focus) {
+    const frame = viewport.querySelector('.merge-sheet-fit');
+    viewport.scrollLeft = Math.max(0, focus.x * frame.offsetWidth - viewport.clientWidth / 2);
+    viewport.scrollTop = Math.max(0, focus.y * frame.offsetHeight - viewport.clientHeight / 2);
+  } else {
+    viewport.scrollLeft = 0; viewport.scrollTop = 0;
+  }
+}
+function initMergePreview() {
+  const viewport = document.getElementById('mergeSheetContainer');
+  if (!viewport) return;
+  let touchStart = null;
+  viewport.addEventListener('pointerdown', e => {
+    touchStart = { x: e.clientX, y: e.clientY };
+  });
+  viewport.addEventListener('pointercancel', () => { touchStart = null; });
+  viewport.addEventListener('click', e => {
+    if (!e.target.closest('.a4-paper')) return;
+    if (window.getSelection && String(window.getSelection()).trim()) return;
+    if (!touchStart || Math.hypot(e.clientX - touchStart.x, e.clientY - touchStart.y) > 12) return;
+    touchStart = null;
+    toggleMergePreview(e);
+  });
+  window.addEventListener('resize', scheduleMergePreviewLayout);
+}
+
 function renderMergeSheet() {
   const unit = document.getElementById('mergeUnit').value;
   const date = document.getElementById('mergeDate').value;
@@ -2531,7 +2673,7 @@ function renderMergeSheet() {
 
   if (!sources.length) {
     alertBox.innerHTML = `<div class="alert alert-warn">在「${esc(unit)} / ${esc(date)}」找不到紀錄，請切換單位、日期或先前往填寫。</div>`;
-    container.innerHTML = buildOfficialFormHTML(Object.assign(emptyData(), { '留駐單位': unit, '起始日期': date, '結束日期': date, '星期': calcWeekday(date) }), { footnoteRight: '尚無可合併紀錄' });
+    setMergePreviewHTML(buildOfficialFormHTML(Object.assign(emptyData(), { '留駐單位': unit, '起始日期': date, '結束日期': date, '星期': calcWeekday(date) }), { footnoteRight: '尚無可合併紀錄' }));
     return;
   }
 
@@ -2676,10 +2818,10 @@ function renderMergeSheet() {
     const st = formatTime24(s.data['起始時']).text;
     return [sh, st].filter(Boolean).join(' ');
   }).join(' ＋ ');
-  container.innerHTML = buildOfficialFormHTML(merged, {
+  setMergePreviewHTML(buildOfficialFormHTML(merged, {
     footnoteLeft: '合併套印（緊湊模式：依序串接 1–15）｜ B2:O30（A4 直式）',
     footnoteRight: `已合併 ${sources.length} 筆：${srcSummary}`
-  });
+  }));
 }
 
 // ============ TAB 3: MOBILE FORM ============
@@ -4535,7 +4677,10 @@ function showCloudLock(mode, title, msg, detailHtml = '') {
   setConnPill('err', '未連線');
 }
 
-function hideCloudLock() { document.body.classList.remove('cloud-locked'); }
+function hideCloudLock() {
+  document.body.classList.remove('cloud-locked');
+  scheduleMergePreviewLayout();
+}
 
 function ensureCloudReady() {
   if (!IS_GAS) {
@@ -4687,6 +4832,7 @@ function syncFromCloud(showLockWhileSync = false) {
   const mergeDateEl = document.getElementById('mergeDate');
   if (mergeDateEl && !mergeDateEl.value) mergeDateEl.value = getRefTodayStr();
   initFormWidgets();
+  initMergePreview();
   updateCancelEditBtn();
   ensureValidTabForViewport(true);
 
